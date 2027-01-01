@@ -208,3 +208,4 @@ input[type=date]{-webkit-appearance:none;appearance:none;color-scheme:dark;displ
 .who .card h2{font-size:22px;font-weight:800;text-align:center}.who .chips{justify-content:center;max-height:34vh;overflow-y:auto;padding:2px}.who .chip{min-height:48px;font-size:17px;padding:0 20px}.who .chip.on{background:var(--ball);color:#16260a}.who .hint{text-align:center;margin:14px 0 10px;color:#e6e8ee}
 .next .btn svg{width:21px}
 .corner{z-index:3}
+.corner.me{left:14px;right:auto;font:800 25px/1 var(--num)}
