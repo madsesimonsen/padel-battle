@@ -319,8 +319,6 @@ const totalM=t=>t.rounds.reduce((a,r)=>a+r.m.length,0)+(t.R-t.rounds.length)*per
 const allDone=t=>t.rounds.length>=t.R&&t.rounds.every(done);
 const dur=m=>m<60?`${Math.max(5,Math.round(m/5)*5)} min.`:`${Math.floor(Math.round(m/5)*5/60)} t. ${Math.round(m/5)*5%60||''}${Math.round(m/5)*5%60?' min.':''}`.trim();
 const dato=d=>new Date(d).toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long'});
-function eta(t){const k=t.rounds.filter(r=>done(r)).length;if(!k||allDone(t)||t.done)return'';const ends=t.rounds.filter(done).map(r=>Math.max(...r.m.map(m=>m.at||0))).sort((a,b)=>a-b),last=ends[k-1];if(k<2)return'';const per=(last-ends[0])/(k-1);if(per<12e4||per>36e5||Date.now()-last>36e5)return'';
-  const d=new Date(Math.max(Date.now(),last+per*(t.R-k)));return'Færdig ca. kl. '+d.toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'})}
 let tt;const toast=s=>{const e=$('#toast');e.textContent=s;clearTimeout(tt);tt=setTimeout(()=>e.textContent='',2600)};
 const go=(v)=>{pick=null;$('#toast').textContent='';V=v;sh=null;render();scrollTo(0,0)};
 
@@ -432,14 +430,14 @@ const dag=d=>new Date(d).toLocaleDateString('da-DK',{day:'numeric',month:'short'
 const dteam=(d,i,j=' og ')=>d[i?'b':'a'].map(pn_).join(j);
 const isRun=g=>g.k==='d'?!g.done:!g.done;
 const nav=on=>`<div class="gapb"></div><nav class="tabs glass" style="--i:${on}">${[['home','Spil',I.court],['hist','Historik',I.cal],['ppl','Spillere',I.people]].map(([a,l,i],k)=>`<button aria-current="${k===on?'page':'false'}" aria-selected="${k===on}" data-a="${a}">${i}${l}</button>`).join('')}</nav><div class="foot"></div>`;
-const who_=g=>{if(g.done)return'';const h=holders(g);return`<small>${isCtl(g)?'<i class="dot"></i>Du styrer point'+(h.length>1?' sammen med '+esc(h.filter(x=>x.id!==ME).map(hname).join(' og ')):''):h.length?`<i class="dot"></i>${esc(hnames(g))} styrer point`:'Ingen styrer point'}</small>`};
+const who_=g=>{if(g.done)return'';const h=holders(g);return`<span class="ctl">${isCtl(g)?'<i class="dot"></i>Du styrer point'+(h.length>1?' sammen med '+esc(h.filter(x=>x.id!==ME).map(hname).join(' og ')):''):h.length?`<i class="dot"></i>${esc(hnames(g))} styrer point`:'Ingen styrer point'}</span>`};
 const styr=g=>`<div class="next"><button class="btn ln glass" data-a="ctl">${I.pen}${g.done?'Ret resultater':'Styr point'}</button></div>`;
 function gameRow(g){
   let t,u,v;
   if(g.k==='d'){const r=dview(g);t=r.win!=null?`${esc(dteam(g,r.win))} vandt`:`${esc(dteam(g,0,' / '))} mod ${esc(dteam(g,1,' / '))}`;
     u=r.win!=null?`Double mod ${esc(dteam(g,1-r.win))}`:g.done?'Double, ufærdig':'Double, i gang';v=r.sets.map(s=>r.win===1?`${s[1]}-${s[0]}`:`${s[0]}-${s[1]}`).join(' ')||'0-0'}
   else if(g.done){const R=table(g),w=R.filter(q=>q.pos===1);t=w.map(q=>esc(q.name)).join(' og ')+' vandt';u=`${MODE[g.mode][0]} med ${g.players.length}`;v=w[0].p}
-  else{t=`${MODE[g.mode][0]} med ${g.players.length}`;u='I gang';v=`${played(g)}/${totalM(g)}`}
+  else{t=`${MODE[g.mode][0]} med ${g.players.length}`;u=`Runde ${cur(g)+1} af ${g.R}`;v=''}
   return`<button class="tl" data-a="open" data-v="${esc(g.id)}"><span><b>${t}</b><small>${isRun(g)?'<i class="dot"></i>':''}${u}, ${!g.done&&holders(g).length?(isCtl(g)?'du styrer':esc(hnames(g))+' styrer'):dag(g.start)}</small></span><span class="pc ${g.k==='d'?'sm':''}">${v}</span></button>`}
 const myName=()=>MIG?.p&&byId(MIG.p)?.n||MIG?.n||'ukendt';
 function setMe(m){if(!m)return;MIG=m;ls.set(WKEY,m);
@@ -457,8 +455,8 @@ function hist(){
   $('#app').innerHTML=`<div class="prog big1"><h2>Historik</h2></div><div class="seg glass" role="radiogroup" aria-label="Vis">${[['alle','Alle'],['d','Double'],['t','Turneringer']].map(([k,l])=>`<button role="radio" aria-checked="${f===k}" data-a="filt" data-v="${k}">${l}</button>`).join('')}</div>${M.length?M.map(x=>`<h3 class="mon">${x.m[0].toUpperCase()+x.m.slice(1)}</h3><div class="old glass">${x.g.map(gameRow).join('')}</div>`).join(''):`<div class="old glass"><p class="tom">${f==='d'?'Ingen færdige doublekampe endnu.':f==='t'?'Ingen færdige turneringer endnu.':'Færdige kampe og turneringer kommer her.'}</p></div>`}${trashed().length?`<button class="trs" data-a="trash">${I.trash}Papirkurv (${trashed().length})</button>`:''}${nav(1)}`}
 const pct=(a,b)=>b?Math.round(a/b*100)+' %':'–';
 function ppl(){
-  const S=stats(),P=people().map(p=>({...p,s:S[p.id]})).sort((a,b)=>((b.s?.d||0)+(b.s?.t||0)>0)-((a.s?.d||0)+(a.s?.t||0)>0)||(b.s?.w||0)-(a.s?.w||0)||(b.s?.tw||0)-(a.s?.tw||0)||a.n.localeCompare(b.n,'da'));
-  $('#app').innerHTML=`<div class="prog big1"><h2>Spillere</h2></div><section class="sec"><form class="add" id="f-pl"><input id="i-pl" placeholder="Tilføj spiller, flere med komma" aria-label="Tilføj spillere" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="400"><button class="go" aria-label="Tilføj">${I.plus}</button></form><p class="err" id="pl-err" role="alert"></p></section><div class="old glass">${P.length?P.map(p=>`<button class="tl" data-a="person" data-v="${esc(p.id)}"><span><b>${esc(p.n)}</b><small>${p.s?.t?`${p.s.tw} af ${p.s.t} turneringer vundet`:p.s?.bt?'Har spillet Americano':'Ingen færdige turneringer'}</small></span><span class="rec"><b>${p.s?.d?`${p.s.w}-${p.s.l}`:'–'}</b><small>double</small></span></button>`).join(''):'<p class="tom">Tilføj dem, der plejer at spille med.</p>'}</div>${P.length?'<p class="note">Double vises som vundne og tabte kampe. Ufærdige kampe tæller ikke med.</p>':''}${nav(2)}`}
+  const S=stats(),P=people().map(p=>{const s=S[p.id],n=(s?.mn||0)+(s?.d||0),w=(s?.mw||0)+(s?.w||0);return{...p,g:n,w}}).sort((a,b)=>b.w-a.w||(b.g?b.w/b.g:-1)-(a.g?a.w/a.g:-1)||a.n.localeCompare(b.n,'da'));
+  $('#app').innerHTML=`<div class="prog big1"><h2>Spillere</h2></div>${P.length?`<div class="old glass">${P.map(p=>`<button class="tl" data-a="person" data-v="${esc(p.id)}"><span><b>${esc(p.n)}</b><small>${p.g?`${p.g} ${p.g===1?'kamp':'kampe'} spillet`:'Har ikke spillet endnu'}</small></span>${p.g?`<span class="rec"><b>${p.w}</b><small>${p.w===1?'sejr':'sejre'}</small></span>`:''}</button>`).join('')}</div>`:'<p class="note">Tilføj dem, der plejer at spille med.</p>'}<section class="sec"><form class="add" id="f-pl"><input id="i-pl" placeholder="Tilføj spiller, flere med komma" aria-label="Tilføj spillere" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="400"><button class="go" aria-label="Tilføj">${I.plus}</button></form><p class="err" id="pl-err" role="alert"></p></section>${nav(2)}`}
 function personView(){ // kun tre ting: kampe spillet, kampe vundet og bedste makker
   const id=V.id,s=stats()[id],any=games().some(g=>g.k==='d'?[...g.a,...g.b].includes(id):g.players.some(p=>p.pid===id));
   const num=(n,l)=>`<div><strong>${n}</strong><small>${l}</small></div>`;
@@ -471,8 +469,8 @@ ${s?.mn?box('Americano og Mexicano',s.mn,s.mw,am):''}${s?.d?box('Double',s.d,s.w
 function dbl(){
   const d=T(),r=dview(d),c=r.c,play=r.live&&d.log;
   const half=(k,i)=>`<span class="half ${k} ${r.win===i?'win':''}"><span class="pill">${esc(pn_(d[k][0]))}</span><strong class="${r.sets.length||play?'':'no'}">${r.won[i]}</strong><span class="pill">${esc(pn_(d[k][1]))}</span></span>`;
-  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${dato(d.start)}${who_(d)}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="dmenu" aria-label="Flere valg">${I.more}</button>`}</div>
-<div class="prog big1"><h2>Double</h2></div><article class="crt glass"><header><b>${r.win!=null?'Færdig':d.done?'Ufærdig':play?'I gang':'Klar til start'}</b><span>${d.best===1?'Ét sæt':'Bedst af tre sæt'}${d.gp?', golden point':''}</span></header><div class="court">${topCourt}${half('a',0)}${half('b',1)}</div>
+  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${dato(d.start)}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="dmenu" aria-label="Flere valg">${I.more}</button>`}</div>
+<div class="prog big1"><div class="big"><h2>Double</h2><p>${who_(d)}</p></div></div><article class="crt glass"><header><b>${r.win!=null?'Færdig':d.done?'Ufærdig':play?'I gang':'Klar til start'}</b><span>${d.best===1?'Ét sæt':'Bedst af tre sæt'}${d.gp?', golden point':''}</span></header><div class="court">${topCourt}${half('a',0)}${half('b',1)}</div>
 ${r.sets.length||play?`<table class="brd"><tbody>${[0,1].map(i=>`<tr class="${r.win===i?'w':''}"><th>${esc(dteam(d,i,' / '))}</th>${r.sets.map(s=>`<td class="${s[i]>s[1-i]?'hi':''}">${s[i]}</td>`).join('')}${play&&c.win==null?`<td class="pt">${c.lab(i)}</td>`:''}</tr>`).join('')}</tbody></table>`:''}
 ${d.done?(RO?'':`<button class="btn ln" style="margin-top:8px" data-a="sets">Ret sæt</button>`):RO?(play?'<button class="btn go" style="margin-top:8px" data-a="live">Se live</button>':''):`<div class="two"><button class="btn go" data-a="live">${play?(other(d)?'Se live':'Fortsæt live'):'Tæl live'}</button><button class="btn ln" data-a="sets">Tast sæt</button></div>`}</article>${RO?styr(d):''}${d.done?'<div class="next"><button class="btn wht" data-a="new">Nyt spil</button></div>':''}${nav(V.from==='home'||!V.from?0:V.from==='hist'?1:2)}`}
 const FOLG=g=>`<p class="oth">${holders(g).length?esc(hnames(g))+' styrer point':'Ingen styrer point'}</p><button class="btn ln" data-a="ctl">Styr point</button>`;
@@ -497,30 +495,31 @@ const shareSheet=hd=>hd('Del Padel Battle')+`<div class="mn"><button data-a="shl
 function courtCard(t,r,ri,m,mi){
   const s=m.s,lv=!s&&m.log,a=s?s[0]:m.log.split('a').length-1,b=s?s[1]:m.log.split('b').length-1;
   const half=(c,p,v,w)=>`<span class="half ${c} ${w?'win':''}"><span class="pill">${esc(nm(t,p[0]))}</span><strong class="${s||lv?'':'no'}">${s||lv?v:0}</strong><span class="pill">${esc(nm(t,p[1]))}</span></span>`;
-  return`<article class="crt glass"><header><b>${esc(cname(t,mi))}</b><span>${s?(RO?'Færdig':'Færdig, tryk for at rette'):lv?`Bold ${a+b} af ${t.pts}`:`Til ${t.pts}`}</span></header>
-<button class="court" data-a="${RO?(lv?'live':'nop'):'score'}" data-r="${ri}" data-m="${mi}" aria-label="${esc(side(t,m.a).join(' og ')+(s||lv?` ${a}, `:' mod ')+side(t,m.b).join(' og ')+(s||lv?` ${b}`:''))}">${topCourt}${half('a',m.a,a,s&&a>b)}${half('b',m.b,b,s&&b>a)}</button>
-${s?'':RO?(lv?`<button class="btn ln" style="margin-top:8px" data-a="live" data-r="${ri}" data-m="${mi}">Se live</button>`:''):`<div class="two"><button class="btn wht" data-a="score" data-r="${ri}" data-m="${mi}">Tast resultat</button><button class="btn ln" data-a="live" data-r="${ri}" data-m="${mi}">${lv?(other(m)?'Se live':'Fortsæt live'):'Tæl live'}</button></div>`}</article>`;
+  const own=t.c>1||cname(t,mi)!=='Bane 1',pre=!s&&!lv,duo=(c,p)=>`<span class="half duo ${c}">${p.map(i=>`<b>${esc(nm(t,i))}</b>`).join('')}</span>`;
+  return`<article class="crt glass">${own||!pre?`<header><b>${own?esc(cname(t,mi)):s?'Færdig':'I gang'}</b><span>${s?(RO?(own?'Færdig':''):'Tryk for at rette'):lv?`Bold ${a+b} af ${t.pts}`:''}</span></header>`:''}
+<button class="court" data-a="${RO?(lv?'live':'nop'):'score'}" data-r="${ri}" data-m="${mi}" aria-label="${esc(side(t,m.a).join(' og ')+(s||lv?` ${a}, `:' mod ')+side(t,m.b).join(' og ')+(s||lv?` ${b}`:''))}">${topCourt}${pre?duo('a',m.a)+duo('b',m.b):half('a',m.a,a,s&&a>b)+half('b',m.b,b,s&&b>a)}</button>
+${s?'':RO?(lv?`<button class="btn ln" style="margin-top:8px" data-a="live" data-r="${ri}" data-m="${mi}">Se live</button>`:''):`<div class="two"><button class="btn go" data-a="live" data-r="${ri}" data-m="${mi}">${lv?(other(m)?'Se live':'Fortsæt live'):'Tæl live'}</button><button class="btn ln" data-a="score" data-r="${ri}" data-m="${mi}">Tast resultat</button></div>`}</article>`;
 }
 function play(){
   const t=T();if(!t||t.del)return go({p:'home'});
   V.tab??='kampe';V.r=Math.max(0,Math.min(V.r??cur(t),t.R-1));
   const body=V.tab==='stilling'?standing(t):V.tab==='program'?program(t):V.tab==='resultat'?result(t):matches(t);
-  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${MODE[t.mode][0]}${who_(t)}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="menu" aria-label="Flere valg">${I.more}</button>`}</div>${body}<div class="gapb"></div>
+  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${MODE[t.mode][0]} til ${t.pts}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="menu" aria-label="Flere valg">${I.more}</button>`}</div>${body}<div class="gapb"></div>
 <nav class="tabs glass" role="tablist" style="--i:${V.tab==='program'?2:V.tab==='kampe'?0:1}">${[['kampe','Kampe',I.court],['stilling',t.done?'Resultat':'Stilling',I.list],['program','Program',I.cal]].map(([k,l,i])=>`<button role="tab" aria-selected="${V.tab===k||(k==='stilling'&&V.tab==='resultat')}" data-a="tab" data-v="${k}">${i}${l}</button>`).join('')}</nav><div class="foot"></div>`;
 }
 function matches(t){
   const ri=V.r,r=t.rounds[ri],c=cur(t),fin=r&&done(r);
   const segs=t.R>1?`<div class="segs">${range(t.R).map(i=>{const q=t.rounds[i],f=q?q.m.filter(m=>m.s).length/q.m.length*100:0;return`<button data-a="round" data-v="${i}" class="${i===ri?'cur':''}" aria-label="Runde ${i+1}" ${i===ri?'aria-current="true"':''}><i><u style="width:${f}%"></u></i></button>`}).join('')}</div>`:'<div style="height:14px"></div>';
-  const head=`<div class="prog"><div class="big"><h2>Runde ${ri+1}<small>af ${t.R}</small></h2><p>${played(t)} af ${totalM(t)} kampe spillet<br>${eta(t)||(t.done?'Turneringen er slut':'')}</p></div>${segs}</div>`;
+  const head=`<div class="prog"><div class="big"><h2>Runde ${ri+1}<small>af ${t.R}</small></h2><p>${t.done?'Turneringen er slut':who_(t)}</p></div>${segs}</div>`;
   if(!r)return head+`<p class="note">Kampene i runde ${ri+1} sættes efter stillingen, når runde ${ri} er færdig.</p><div class="next"><button class="btn wht" data-a="round" data-v="${c}">Gå til runde ${c+1}</button></div>`;
-  const pts=comp(t),rest=r.rest.length?`<div class="rest"><b>Sidder over</b><span>${r.rest.map(x=>esc(t.teams?side(t,t.teams[x]).join(' / '):nm(t,x))).join(', ')}</span>${pts?`<small>${fin?'Fik':'Får'} ${pts} point</small>`:''}</div>`:'';
+  const pts=comp(t),rest=r.rest.length?`<p class="sit"><b>${r.rest.map(x=>esc(t.teams?side(t,t.teams[x]).join(' / '):nm(t,x))).join(', ')}</b> sidder over${pts?` og ${fin?'fik':'får'} ${pts} point`:''}</p>`:'';
   const nx=allDone(t)?`<div class="next"><button class="btn go" data-a="finish">Se resultatet</button></div>`:fin?`<div class="next"><button class="btn go" data-a="round" data-v="${ri+1<t.R&&!(t.rounds[ri+1]&&done(t.rounds[ri+1]))?ri+1:c}">Videre til runde ${(ri+1<t.R&&!(t.rounds[ri+1]&&done(t.rounds[ri+1]))?ri+1:c)+1}</button></div>`:'';
   return head+(fin?nx:'')+r.m.map((m,i)=>courtCard(t,r,ri,m,i)).join('')+rest+(fin?'':nx)+(RO?styr(t):'');
 }
-function rowsHtml(t){const R=table(t),mx=Math.max(1,R[0].p);return`<ol class="lead">${R.map(q=>`<li class="${q.out?'out':''}"><em>${q.pos}</em><div><b>${esc(q.name)}</b><small>${q.k} ${q.k===1?'kamp':'kampe'}, ${q.w} vundet${q.d?`, ${q.d} uafgjort`:''}${q.by?`, ${q.by} på bænken`:''}${q.out?', gået hjem':''}</small><div class="bar"><u style="width:${q.p/mx*100}%"></u></div></div><strong>${q.p}</strong></li>`).join('')}</ol>`}
+function rowsHtml(t){const R=table(t);return`<ol class="lead">${R.map(q=>`<li class="${q.out?'out':''}"><em>${q.pos}</em><div><b>${esc(q.name)}</b><small>${q.k?`${q.w} af ${q.k} ${q.k===1?'kamp':'kampe'} vundet`:'Har ikke spillet endnu'}${q.out?', gået hjem':''}</small></div><strong>${q.p}</strong></li>`).join('')}</ol>`}
 const tie=t=>`Flest point vinder. Ved lige mange point afgør antal vundne kampe.${comp(t)&&t.rounds.some(r=>r.rest.length)?` En runde på bænken giver ${comp(t)} point.`:''}`;
 function standing(t){
-  return`<div class="prog"><div class="big"><h2>Stilling</h2><p>${played(t)} af ${totalM(t)} kampe spillet<br>${eta(t)}</p></div></div>${rowsHtml(t)}<p class="note">${tie(t)}</p>${allDone(t)?'<div class="next"><button class="btn go" data-a="finish">Se resultatet</button></div>':''}`;
+  return`<div class="prog"><div class="big"><h2>Stilling</h2><p>${t.done?'Turneringen er slut':`Efter ${played(t)} af ${totalM(t)} kampe`}</p></div></div>${rowsHtml(t)}<p class="note">${tie(t)}</p>${allDone(t)?'<div class="next"><button class="btn go" data-a="finish">Se resultatet</button></div>':''}`;
 }
 function program(t){
   const c=cur(t);
@@ -534,10 +533,10 @@ function live(){
   const t=T();if(t?.k==='d')return dlive(t);const m=t?.rounds[V.r]?.m[V.m];if(!m)return go({p:'home'});if(m.s){V={...V,p:'play',tab:'kampe'};return play()}const ps=RO||other(m);
   const a=m.log.split('a').length-1,b=m.log.length-a,n=a+b,k=serveRun(t.pts),ord=[m.a[0],m.b[0],m.a[1],m.b[1]],full=n>=t.pts,sv=ord[((n/k|0)+m.sv)%4];
   const pn=s=>`<span class="pn">${s.map(i=>`<span class="pill ${!full&&i===sv?'on':''}">${!full&&i===sv?'<i class="bl"></i>':''}${esc(nm(t,i))}</span>`).join('')}</span>`;
-  $('#app').innerHTML=`<div class="live"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk tælling">${I.x}</button><p><b>${esc(cname(t,V.m))}</b><small>Runde ${V.r+1}</small></p><span class="ic nil"></span></div>
+  $('#app').innerHTML=`<div class="live"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk tælling">${I.x}</button><p><b>Runde ${V.r+1}</b><small>${t.c>1||cname(t,V.m)!=='Bane 1'?esc(cname(t,V.m))+', bold ':'Bold '}${n} af ${t.pts}</small></p><span class="ic nil"></span></div>
 <div class="trk" role="progressbar" aria-valuemin="0" aria-valuemax="${t.pts}" aria-valuenow="${n}"><u style="width:${n/t.pts*100}%"></u></div>
 <div class="lc"><button class="up" data-a="pt" data-v="a" aria-label="Point til ${esc(side(t,m.a).join(' og '))}, har ${a}">${pn(m.a)}<strong class="n3">${a}</strong></button><button class="dn" data-a="pt" data-v="b" aria-label="Point til ${esc(side(t,m.b).join(' og '))}, har ${b}"><strong class="n3">${b}</strong>${pn(m.b)}</button></div>
-<div class="lp glass"><div class="sv">${full?`<b>Kampen er slut</b><small>${a===b?'Uafgjort':esc(side(t,a>b?m.a:m.b).join(' og '))+' vandt'}</small>`:n?`<b>${esc(nm(t,sv))} server fra ${n%k%2?'venstre':'højre'}</b><small>Serv ${n%k+1} af ${k}. ${t.pts-n} ${t.pts-n===1?'bold':'bolde'} tilbage</small>`:`<b>${esc(nm(t,sv))} server først</b><small>${RO?'Kampen er ikke i gang endnu':'Tryk på den halvdel, der vinder bolden'}</small>`}</div>
+<div class="lp glass"><div class="sv">${full?`<b>Kampen er slut</b><small>${a===b?'Uafgjort':esc(side(t,a>b?m.a:m.b).join(' og '))+' vandt'}</small>`:n?`<b>${esc(nm(t,sv))} server fra ${n%k%2?'venstre':'højre'}</b><small>Serv ${n%k+1} af ${k}</small>`:`<b>${esc(nm(t,sv))} server først</b><small>${RO?'Kampen er ikke i gang endnu':'Tryk på den halvdel, der vinder bolden'}</small>`}</div>
 ${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled style="box-shadow:none"'}>Fortryd</button>${full?'<button class="btn go" data-a="savelive">Gem resultat</button>':n?`<button class="btn ln" data-a="score" data-r="${V.r}" data-m="${V.m}">Tast resultat</button>`:'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`;
 }
 
@@ -658,7 +657,7 @@ if(LINK){loadLocal();const k=ls.get(DKEY);if(k&&Array.isArray(k.names))D={...nyK
   if(location.hash!==`#g=${LINK.g}`)history.replaceState(null,'',`#g=${LINK.g}`);
   if(!MIG)V={p:'who'};
   render();pull();goLive()}else welcome();
-const VER='10';
+const VER='11';
 async function fresh_(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==VER&&!sh&&!['live','setup','who'].includes(V.p)&&sessionStorage.getItem('pb-ny')!==v){sessionStorage.setItem('pb-ny',v);location.reload()}}catch{}}
 fresh_();setInterval(()=>document.hidden||fresh_(),60000);document.addEventListener('visibilitychange',()=>document.hidden||fresh_());
