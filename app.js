@@ -458,7 +458,7 @@ function hist(){
 const pct=(a,b)=>b?Math.round(a/b*100)+' %':'–';
 function ppl(){
   const S=stats(),P=people().map(p=>({...p,s:S[p.id]})).sort((a,b)=>((b.s?.d||0)+(b.s?.t||0)>0)-((a.s?.d||0)+(a.s?.t||0)>0)||(b.s?.w||0)-(a.s?.w||0)||(b.s?.tw||0)-(a.s?.tw||0)||a.n.localeCompare(b.n,'da'));
-  $('#app').innerHTML=`<div class="prog big1"><h2>Spillere</h2></div><div class="old glass">${P.length?P.map(p=>`<button class="tl" data-a="person" data-v="${esc(p.id)}"><span><b>${esc(p.n)}</b><small>${p.s?.t?`${p.s.tw} af ${p.s.t} turneringer vundet`:p.s?.bt?'Har spillet Americano':'Ingen færdige turneringer'}</small></span><span class="rec"><b>${p.s?.d?`${p.s.w}-${p.s.l}`:'–'}</b><small>double</small></span></button>`).join(''):'<p class="tom">Spillerne kommer her, når I har startet det første spil.</p>'}</div>${P.length?'<p class="note">Double vises som vundne og tabte kampe. Ufærdige kampe tæller ikke med.</p>':''}${nav(2)}`}
+  $('#app').innerHTML=`<div class="prog big1"><h2>Spillere</h2></div><section class="sec"><form class="add" id="f-pl"><input id="i-pl" placeholder="Tilføj spiller, flere med komma" aria-label="Tilføj spillere" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="400"><button class="go" aria-label="Tilføj">${I.plus}</button></form><p class="err" id="pl-err" role="alert"></p></section><div class="old glass">${P.length?P.map(p=>`<button class="tl" data-a="person" data-v="${esc(p.id)}"><span><b>${esc(p.n)}</b><small>${p.s?.t?`${p.s.tw} af ${p.s.t} turneringer vundet`:p.s?.bt?'Har spillet Americano':'Ingen færdige turneringer'}</small></span><span class="rec"><b>${p.s?.d?`${p.s.w}-${p.s.l}`:'–'}</b><small>double</small></span></button>`).join(''):'<p class="tom">Tilføj dem, der plejer at spille med.</p>'}</div>${P.length?'<p class="note">Double vises som vundne og tabte kampe. Ufærdige kampe tæller ikke med.</p>':''}${nav(2)}`}
 function personView(){
   const id=V.id,s=stats()[id],any=games().some(g=>g.k==='d'?[...g.a,...g.b].includes(id):g.players.some(p=>p.pid===id));
   const rows=(o,min=1)=>Object.entries(o).filter(([,x])=>x.n>=min),best=s&&rows(s.mate).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n||b[1].n-a[1].n)[0],am=s&&rows(s.tm).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n)[0];
@@ -626,6 +626,8 @@ document.addEventListener('click',ev=>{const e=ev.target.closest('[data-a]');if(
 document.addEventListener('submit',ev=>{ev.preventDefault();
   if(ev.target.id==='f-add'){const i=$('#i-name');addNames(i.value);i.value='';i.focus()}
   if(ev.target.id==='f-link'){const l=parseLink($('#i-link').value);if(!l){$('#l-err').textContent='Det ligner ikke et Padel Battle-link.';return}location.hash=`g=${l.g}${l.k?'&k='+l.k:''}`;location.reload()}
+  if(ev.target.id==='f-pl'){const ny=[],dob=[];for(let n of $('#i-pl').value.split(/[,;\n]+/)){n=n.trim().replace(/\s+/g,' ').slice(0,18).trim();if(!n)continue;if(people().some(p=>p.n.toLowerCase()===n.toLowerCase())){dob.push(n);continue}person(n);ny.push(n)}
+    if(ny.length||dob.length){render();if(dob.length)$('#pl-err').textContent=`${dob.join(', ')} er allerede på listen. Er det en anden, så tilføj et bogstav eller efternavn.`;if(ny.length)toast(ny.length===1?`${ny[0]} er tilføjet`:`${ny.length} spillere er tilføjet`);$('#i-pl').focus({preventScroll:true})}return}
   if(ev.target.id==='f-me'){const n=$('#i-me').value.trim().replace(/\s+/g,' ');if(n){const p=people().find(x=>x.n.toLowerCase()===n.toLowerCase());setMe(p?{p:p.id,n:p.n}:{p:null,n})}}
   if(ev.target.id==='f-name'){const r=rename(sh.id,$('#i-nm').value);if(r)$('#n-err').textContent=r;else close()}
   if(ev.target.id==='f-late'){const t=T(),n=$('#i-late').value.trim().replace(/\s+/g,' ');if(!n)return;
@@ -645,7 +647,7 @@ function changed(){ // der er kommet nyt fra en anden telefon
   if(V.p==='live'&&log.length>seen.length)scene3?.hit(log.at(-1)==='a'?'b':'a');seen=log;
   if(MIG&&!MIG.p){const p=people().find(x=>x.n.toLowerCase()===MIG.n.toLowerCase());if(p){MIG={p:p.id,n:p.n};ls.set(WKEY,MIG)}}
   const g=had&&byId(had);if(g&&!g.del&&!g.done&&!isCtl(g)){had=null;sh=null;const y=scrollY;render();scrollTo(0,y);toast(holders(g).length?`${hnames(g)} styrer nu point`:'Du følger nu med');return}
-  if(sh||V.p==='setup'||V.p==='who'&&$('#i-me')?.value)return;
+  if(sh||V.p==='setup'||V.p==='who'&&$('#i-me')?.value||V.p==='ppl'&&$('#i-pl')?.value)return;
   const c=['play','live'].includes(V.p)?T():null;if(c?.rounds&&!c.del&&RO&&atCur&&V.p==='play'&&V.tab==='kampe')V.r=cur(c);
   const y=scrollY;render();scrollTo(0,y)}
 async function share(v){const u=location.origin+location.pathname+'#g='+LINK.g;
@@ -655,7 +657,7 @@ if(LINK){loadLocal();const k=ls.get(DKEY);if(k&&Array.isArray(k.names))D={...nyK
   if(location.hash!==`#g=${LINK.g}`)history.replaceState(null,'',`#g=${LINK.g}`);
   if(!MIG)V={p:'who'};
   render();pull();goLive()}else welcome();
-const VER='6';
+const VER='7';
 async function fresh_(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==VER&&!sh&&!['live','setup','who'].includes(V.p)&&sessionStorage.getItem('pb-ny')!==v){sessionStorage.setItem('pb-ny',v);location.reload()}}catch{}}
 fresh_();setInterval(()=>document.hidden||fresh_(),60000);document.addEventListener('visibilitychange',()=>document.hidden||fresh_());
