@@ -210,3 +210,4 @@ input[type=date]{-webkit-appearance:none;appearance:none;color-scheme:dark;displ
 .corner{z-index:3}
 .corner.me{left:14px;right:auto;font:800 25px/1 var(--num)}
 .nums small{line-height:1.2;display:block;padding:3px 2px 0}.nums strong{white-space:nowrap}
+.nums.n2{grid-template-columns:1fr 1fr}.nums.n2 strong{font-size:58px}
