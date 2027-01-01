@@ -38,7 +38,12 @@ function mergeDoc(b,m,t){
   const one=(x,y,z)=>{const c=q=>JSON.stringify([q?.log||'',q?.by||null]);if(!x||!y||x.log===undefined||c(x)===c(y)||z&&(c(x)===c(z)||c(y)===c(z)))return;
     const[w,l]=(y.by?.at||0)>(x.by?.at||0)?[y,x]:[x,y];l.log=w.log;l.by=w.by;l.sv=w.sv};
   one(m,t,b);(m.rounds||[]).forEach((r,i)=>r.m.forEach((x,j)=>one(x,t.rounds?.[i]?.m[j],b?.rounds?.[i]?.m[j])));
-  const o=merge3(b?atom(b):{},atom(m),atom(t));(o.rounds||[]).forEach(r=>r.m.forEach(x=>{x.s=JSON.parse(x.s)}));if(o.sets!==undefined)o.sets=JSON.parse(o.sets);
+  // en udskiftning vinder altid over et pladsbytte
+  const hv=p=>JSON.stringify([...p].sort()),ud=(q,r,z)=>{if(q&&r&&z)for(const k of ['a','b'])if(q[k]&&r[k]&&z[k]){const o=hv(z[k]);if(hv(q[k])===o&&hv(r[k])!==o)q[k]=z[k];else if(hv(r[k])===o&&hv(q[k])!==o)r[k]=z[k]}};
+  ud(m,t,b);(m.rounds||[]).forEach((r,i)=>r.m.forEach((x,j)=>ud(x,t.rounds?.[i]?.m[j],b?.rounds?.[i]?.m[j])));
+  // et makkerpar flettes altid samlet, så to telefoner aldrig kan blande navnene
+  const par=(d,f)=>{[d,...(d.rounds||[]).flatMap(r=>r.m)].forEach(q=>{for(const k of ['a','b'])if(k in q)q[k]=f(q[k])});return d},P=d=>par(clone(d),JSON.stringify);
+  const o=par(merge3(b?P(atom(b)):{},P(atom(m)),P(atom(t))),s=>typeof s==='string'?JSON.parse(s):s);(o.rounds||[]).forEach(r=>r.m.forEach(x=>{x.s=JSON.parse(x.s)}));if(o.sets!==undefined)o.sets=JSON.parse(o.sets);
   if(o.rounds&&!o.del&&o.rounds.some(r=>!done(r)))o.done=false;o.upd=Math.max(m.upd||0,t.upd||0);return clone(o)}
 function put(d){const i=all.findIndex(x=>x.id===d.id);if(i<0)all.push(d);else all[i]=d}
 let ft;
@@ -300,7 +305,7 @@ function person(n){const x=people().find(p=>p.n.toLowerCase()===n.toLowerCase())
 
 // ---------- Tegninger ----------
 const S=(d,x='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${x}>${d}</svg>`;
-const I={ok:S('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),eye:S('<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>'),share:S('<path d="M12 15V3M8 6.500L12 3l4 3.500M6 11H5v10h14V11h-1"/>'),pen:S('<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/>'),back:S('<path d="M15 5l-7 7 7 7"/>'),plus:S('<path d="M12 5v14M5 12h14"/>'),minus:S('<path d="M5 12h14"/>'),x:S('<path d="M6 6l12 12M18 6L6 18"/>'),more:S('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/>'),undo:S('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -3)"/>'),
+const I={swap:S('<path d="M4 9h15M15 5l4 4-4 4M20 15H5M9 11l-4 4 4 4" transform="translate(0 0)"/>'),ends:S('<path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/>'),ok:S('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),eye:S('<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>'),share:S('<path d="M12 15V3M8 6.500L12 3l4 3.500M6 11H5v10h14V11h-1"/>'),pen:S('<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/>'),back:S('<path d="M15 5l-7 7 7 7"/>'),plus:S('<path d="M12 5v14M5 12h14"/>'),minus:S('<path d="M5 12h14"/>'),x:S('<path d="M6 6l12 12M18 6L6 18"/>'),more:S('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/>'),undo:S('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -3)"/>'),
 court:S('<path d="M3 5h18v14H3zM12 3v18M7 5v14M17 5v14M7 12h10"/>'),list:S('<path d="M4 20V11h5v9M9 20V5h6v15M15 20v-7h5v7"/>'),cal:S('<path d="M5 6h14M5 12h14M5 18h9"/>'),
 people:S('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/>'),flag:S('<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>'),trash:S('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),copy:S('<path d="M8 8h12v12H8zM4 16V4h12"/>')};
 // Padelbane set ovenfra i rigtige mål: 20 x 10 m, servelinje 6,95 m fra nettet.
@@ -477,12 +482,13 @@ const FOLG=g=>`<p class="oth">${holders(g).length?esc(hnames(g))+' styrer point'
 const TAKE='<p class="oth">En anden telefon tæller</p><button class="btn go" data-a="take">Overtag tælling</button>';
 function dlive(d){
   if(d.done){V={...V,p:'dbl'};return dbl()}
-  const ps=RO||other(d),c=dcalc(d),ord=[d.a[0],d.b[0],d.a[1],d.b[1]],sv=ord[(c.serve+d.sv)%4],full=c.win!=null,n=d.log.length,all2=full?c.sets:[...c.sets,c.g];
+  if(!RO&&!d.log&&!d.go)return lineup(d,d);const E=ends(d);
+  const ps=RO||other(d),c=dcalc(d),ord=order(d),sv=ord[(c.serve+d.sv)%4],full=c.win!=null,n=d.log.length,all2=full?c.sets:[...c.sets,c.g];
   const pn=s=>`<span class="pn">${s.map(i=>`<span class="pill ${!full&&i===sv?'on':''}">${!full&&i===sv?'<i class="bl"></i>':''}${esc(pn_(i))}</span>`).join('')}</span>`,big=i=>full?c.won[i]:c.lab(i);
-  $('#app').innerHTML=`<div class="live"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk tælling">${I.x}</button><div class="sst glass">${all2.map((s,i)=>`<span class="${!full&&i===all2.length-1?'on':''}"><b>${s[0]}</b><b>${s[1]}</b></span>`).join('')}</div><span class="ic nil"></span></div>
-<div class="lc"><button class="up" data-a="pt" data-v="a" aria-label="Point til ${esc(dteam(d,0))}, har ${big(0)}">${pn(d.a)}<strong class="n3">${big(0)}</strong></button><button class="dn" data-a="pt" data-v="b" aria-label="Point til ${esc(dteam(d,1))}, har ${big(1)}"><strong class="n3">${big(1)}</strong>${pn(d.b)}</button></div>
+  $('#app').innerHTML=`<div class="live"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk tælling">${I.x}</button><div class="sst glass">${all2.map((s,i)=>`<span class="${!full&&i===all2.length-1?'on':''}">${E.map(([k])=>`<b>${s[k==='a'?0:1]}</b>`).join('')}</span>`).join('')}</div><button class="ic glass" data-a="vend" aria-label="Byt ender">${I.ends}</button></div>
+<div class="lc">${E.map(([k,p],x)=>{const q=k==='a'?0:1,N=`<strong class="n3">${big(q)}</strong>`;return`<button class="${x?'dn':'up'}" data-a="pt" data-v="${k}" aria-label="Point til ${esc(dteam(d,q))}, har ${big(q)}">${x?N+pn(p):pn(p)+N}</button>`}).join('')}</div>
 <div class="lp glass"><div class="sv">${full?`<b>${esc(dteam(d,c.win))} vandt</b><small>${c.sets.map(s=>s.join('-')).join(', ')}</small>`:c.gold?`<b>Golden point</b><small>${esc(pn_(sv))} server. Modtagerne vælger side</small>`:n?`<b>${esc(pn_(sv))} server fra ${c.right?'højre':'venstre'}</b><small>${c.tb?'Tiebreak til 7':`Parti ${c.g[0]+c.g[1]+1} i ${c.sets.length+1}. sæt`}</small>`:`<b>${esc(pn_(sv))} server først</b><small>${RO?'Kampen er ikke i gang endnu':'Tryk på den halvdel, der vinder bolden'}</small>`}</div>
-${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled'}>Fortryd</button>${full?'<button class="btn go" data-a="dsave">Gem resultat</button>':n?'<button class="btn ln" data-a="exit">Pause</button>':'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`}
+${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled'}>Fortryd</button>${full?'<button class="btn go" data-a="dsave">Gem resultat</button>':n?'<button class="btn ln" data-a="exit">Pause</button>':'<button class="btn ln" data-a="opst">Opstilling</button>'}</div>`}</div></div>`}
 function readSets(c,best){const s=[];let end=false;for(const x of c){const a=x[0]!=null,b=x[1]!=null;if(!a&&!b){end=true;continue}if(a!==b)return{err:'Der mangler et tal i et sæt.'};if(end)return{err:'Udfyld sættene i rækkefølge.'};s.push(x)}
   if(!s.length)return{err:'Tast det første sæt.'};const r=setsResult(s,best);
   if(r.bad>=0&&r.bad<s.length-1)return{err:`${r.bad+1}. sæt kan ikke ende ${s[r.bad].join('-')}.`};
@@ -529,15 +535,27 @@ function result(t){
   const R=table(t),w=R.filter(q=>q.pos===1),p=i=>{const q=R[i];return q?`<div class="p${i+1}"><span>${esc(q.name)}</span><u>${q.p}<small>Nr. ${q.pos}</small></u></div>`:'<div></div>'};
   return`<div class="vind"><h2>${w.map(q=>esc(q.name)).join(' og ')}</h2><p>${w.length>1?'deler sejren':'vinder'} med ${w[0].p} point${played(t)<totalM(t)?' efter '+played(t)+' kampe':''}</p></div><div class="pod">${p(1)}${p(0)}${p(2)}</div>${rowsHtml(t)}<p class="note">${tie(t)}</p><div class="next"><button class="btn wht" data-a="copy">${I.copy.replace('<svg','<svg width="22"')}Kopiér resultatet</button></div>`;
 }
+const lm=()=>{const t=T();return t?.k==='d'?t:t?.rounds?.[V.r]?.m[V.m]},FKEY='pb-vend-v1';
+const fk=()=>V.id+(T()?.k==='d'?'':`:${V.r}:${V.m}`),vendt=()=>!!ls.get(FKEY)?.[fk()];
+// øverste og nederste hold. Ses banen fra den anden ende, bytter venstre og højre også.
+const ends=m=>{const f=vendt(),q=k=>f?[...m[k]].reverse():m[k];return f?[['b',q('b')],['a',q('a')]]:[['a',q('a')],['b',q('b')]]};
+const order=m=>[m.a[0],m.b[0],m.a[1],m.b[1]];
+const ballTo=v=>scene3?.hit((v==='a')!==vendt()?'b':'a'); // bolden flyver over til dem, der tabte den
+function lineup(t,m){ // opstilling: hvem server først, og hvem står hvor
+  const o=order(m),nr=i=>(o.indexOf(i)-m.sv+4)%4+1,n=i=>esc(t.k==='d'?pn_(i):nm(t,i)),E=ends(m);
+  const row=([k,p])=>`<div class="lu">${[p[0],p[1]].map((i,x)=>`<button class="pill ${nr(i)===1?'on':''}" data-a="srv" data-v="${o.indexOf(i)}" aria-label="${n(i)} server som nummer ${nr(i)}. Tryk, så ${n(i)} server først"><i class="no">${nr(i)}</i><span>${n(i)}</span></button>${x?'':`<button class="ic glass sw2" data-a="bytp" data-v="${k}" aria-label="Byt plads på ${n(p[0])} og ${n(p[1])}">${I.swap}</button>`}`).join('')}</div>`;
+  $('#app').innerHTML=`<div class="live opst"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk">${I.x}</button><p><b>Opstilling</b><small>${t.k==='d'?'Double':'Runde '+(V.r+1)+(t.c>1?', '+esc(cname(t,V.m)):'')}</small></p><span class="ic nil"></span></div>
+<div class="lc">${row(E[0])}<button class="btn glass vend" data-a="vend">${I.ends}Byt ender</button>${row(E[1])}</div>
+<div class="lp glass"><div class="sv"><b>${n(o[m.sv])} server først</b><small>Tryk på et navn for at ændre det. Tallene er serverækkefølgen.</small></div><button class="btn go" style="margin-top:10px" data-a="beg">Start kampen</button></div></div>`}
 function live(){
-  const t=T();if(t?.k==='d')return dlive(t);const m=t?.rounds[V.r]?.m[V.m];if(!m)return go({p:'home'});if(m.s){V={...V,p:'play',tab:'kampe'};return play()}const ps=RO||other(m);
-  const a=m.log.split('a').length-1,b=m.log.length-a,n=a+b,k=serveRun(t.pts),ord=[m.a[0],m.b[0],m.a[1],m.b[1]],full=n>=t.pts,sv=ord[((n/k|0)+m.sv)%4];
+  const t=T();if(t?.k==='d')return dlive(t);const m=t?.rounds[V.r]?.m[V.m];if(!m)return go({p:'home'});if(m.s){V={...V,p:'play',tab:'kampe'};return play()}if(!RO&&!m.log&&!m.go)return lineup(t,m);const ps=RO||other(m),E=ends(m);
+  const a=m.log.split('a').length-1,b=m.log.length-a,n=a+b,k=serveRun(t.pts),ord=order(m),full=n>=t.pts,sv=ord[((n/k|0)+m.sv)%4];
   const pn=s=>`<span class="pn">${s.map(i=>`<span class="pill ${!full&&i===sv?'on':''}">${!full&&i===sv?'<i class="bl"></i>':''}${esc(nm(t,i))}</span>`).join('')}</span>`;
-  $('#app').innerHTML=`<div class="live"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk tælling">${I.x}</button><p><b>Runde ${V.r+1}</b><small>${t.c>1||cname(t,V.m)!=='Bane 1'?esc(cname(t,V.m))+', bold ':'Bold '}${n} af ${t.pts}</small></p><span class="ic nil"></span></div>
+  $('#app').innerHTML=`<div class="live"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk tælling">${I.x}</button><p><b>Runde ${V.r+1}</b><small>${t.c>1||cname(t,V.m)!=='Bane 1'?esc(cname(t,V.m))+', bold ':'Bold '}${n} af ${t.pts}</small></p><button class="ic glass" data-a="vend" aria-label="Byt ender">${I.ends}</button></div>
 <div class="trk" role="progressbar" aria-valuemin="0" aria-valuemax="${t.pts}" aria-valuenow="${n}"><u style="width:${n/t.pts*100}%"></u></div>
-<div class="lc"><button class="up" data-a="pt" data-v="a" aria-label="Point til ${esc(side(t,m.a).join(' og '))}, har ${a}">${pn(m.a)}<strong class="n3">${a}</strong></button><button class="dn" data-a="pt" data-v="b" aria-label="Point til ${esc(side(t,m.b).join(' og '))}, har ${b}"><strong class="n3">${b}</strong>${pn(m.b)}</button></div>
+<div class="lc">${E.map(([k,p],x)=>{const v=k==='a'?a:b,N=`<strong class="n3">${v}</strong>`;return`<button class="${x?'dn':'up'}" data-a="pt" data-v="${k}" aria-label="Point til ${esc(side(t,m[k]).join(' og '))}, har ${v}">${x?N+pn(p):pn(p)+N}</button>`}).join('')}</div>
 <div class="lp glass"><div class="sv">${full?`<b>Kampen er slut</b><small>${a===b?'Uafgjort':esc(side(t,a>b?m.a:m.b).join(' og '))+' vandt'}</small>`:n?`<b>${esc(nm(t,sv))} server fra ${n%k%2?'venstre':'højre'}</b><small>Serv ${n%k+1} af ${k}</small>`:`<b>${esc(nm(t,sv))} server først</b><small>${RO?'Kampen er ikke i gang endnu':'Tryk på den halvdel, der vinder bolden'}</small>`}</div>
-${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled style="box-shadow:none"'}>Fortryd</button>${full?'<button class="btn go" data-a="savelive">Gem resultat</button>':n?`<button class="btn ln" data-a="score" data-r="${V.r}" data-m="${V.m}">Færdigt Resultat</button>`:'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`;
+${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled style="box-shadow:none"'}>Fortryd</button>${full?'<button class="btn go" data-a="savelive">Gem resultat</button>':n?`<button class="btn ln" data-a="score" data-r="${V.r}" data-m="${V.m}">Færdigt Resultat</button>`:'<button class="btn ln" data-a="opst">Opstilling</button>'}</div>`}</div></div>`;
 }
 
 // ---------- Ark ----------
@@ -604,9 +622,12 @@ const A={
   sclear:()=>{setScore(T(),sh.r,sh.m,null);if(V.tab==='resultat')V.tab='kampe';close();toast('Resultatet er slettet')},
   live:(v,e)=>{V={...V,p:'live',r:+e.dataset.r,m:+e.dataset.m};sh=null;render();try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}},
   exit:()=>{V=T().k==='d'?{...V,p:'dbl'}:{...V,p:'play',tab:'kampe'};render()},
-  pt:v=>{if(RO)return;const t=T();if(t.k==='d'){if(dcalc(t).win!=null)return;if(other(t))return toast('Tryk Overtag tælling for at give point');if(t.by?.id!==ME)claim(t);t.log+=v;scene3?.hit(v==='a'?'b':'a');save(t);return live()}const m=t.rounds[V.r].m[V.m];if(m.log.length>=t.pts)return;if(other(m))return toast('Tryk Overtag tælling for at give point');if(m.by?.id!==ME)claim(m);m.log+=v;scene3?.hit(v==='a'?'b':'a');save(t);try{navigator.vibrate?.(12)}catch{}live()},
+  pt:v=>{if(RO)return;const t=T();if(t.k==='d'){if(dcalc(t).win!=null)return;if(other(t))return toast('Tryk Overtag tælling for at give point');if(t.by?.id!==ME)claim(t);t.log+=v;ballTo(v);save(t);return live()}const m=t.rounds[V.r].m[V.m];if(m.log.length>=t.pts)return;if(other(m))return toast('Tryk Overtag tælling for at give point');if(m.by?.id!==ME)claim(m);m.log+=v;ballTo(v);save(t);try{navigator.vibrate?.(12)}catch{}live()},
   undo:()=>{const t=T();if(t.k==='d'){t.log=t.log.slice(0,-1);save(t);return live()}const m=t.rounds[V.r].m[V.m];if(!m.log)return;m.log=m.log.slice(0,-1);save(t);live()},
-  server:()=>{const t=T();if(t.k==='d'){t.sv=(t.sv+1)%4;save(t);return live()}const m=t.rounds[V.r].m[V.m];m.sv=(m.sv+1)%4;save(t);live()},
+  srv:v=>{const m=lm();if(m.log)return;m.sv=+v;save(T());live()},
+  bytp:v=>{const m=lm();if(m.log)return;const s=order(m)[m.sv];m[v]=[...m[v]].reverse();m.sv=order(m).indexOf(s);save(T());live()},
+  vend:()=>{const o=Object.entries(ls.get(FKEY)||{}).filter(([k])=>k!==fk()).slice(-20),f=vendt();ls.set(FKEY,Object.fromEntries(f?o:[...o,[fk(),1]]));live()},
+  beg:()=>{lm().go=true;save(T());live()},opst:()=>{const m=lm();if(m.log)return;m.go=false;save(T());live()},
   savelive:()=>{const t=T(),m=t.rounds[V.r].m[V.m],a=m.log.split('a').length-1;saved(t,V.r,V.m,[a,t.pts-a])},
   finish:()=>{const t=T();if(!t.done&&!RO){t.done=true;delete t.ctl;save(t)}V.tab='resultat';render();scrollTo(0,0)},
   menu:()=>open({k:'menu'}),close,ovl:(v,e,ev)=>{if(ev.target===e)close()},players:()=>{sh=null;open({k:'players'})},
@@ -622,7 +643,7 @@ const A={
   copy:async()=>{try{await navigator.clipboard.writeText(text(T()));toast('Resultatet er kopieret')}catch{toast('Kunne ikke kopiere. Tag et skærmbillede i stedet.')}}
 };
 function saved(t,r,m,s){setScore(t,r,m,s);V={...V,p:'play',tab:V.tab==='resultat'?'resultat':'kampe',r};close();toast(s[0]===s[1]?'Gemt. Uafgjort':`Gemt. ${side(t,s[0]>s[1]?t.rounds[r].m[m].a:t.rounds[r].m[m].b).join(' og ')} vandt`)}
-const ROK=new Set('ctl grab nop back hist ppl filt person share shl home open tab round live exit finish close ovl copy link'.split(' '));
+const ROK=new Set('vend ctl grab nop back hist ppl filt person share shl home open tab round live exit finish close ovl copy link'.split(' '));
 document.addEventListener('click',ev=>{const e=ev.target.closest('[data-a]');if(!e||e.disabled||RO&&!ROK.has(e.dataset.a))return;A[e.dataset.a]?.(e.dataset.v,e,ev)});
 document.addEventListener('submit',ev=>{ev.preventDefault();
   if(ev.target.id==='f-add'){const i=$('#i-name');addNames(i.value);i.value='';i.focus()}
@@ -645,7 +666,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&sh)close()});
 let seen='';
 function changed(){ // der er kommet nyt fra en anden telefon
   const t=V.p==='live'?T():null,log=t?(t.k==='d'?t.log:t.rounds[V.r]?.m[V.m]?.log)||'':'';
-  if(V.p==='live'&&log.length>seen.length)scene3?.hit(log.at(-1)==='a'?'b':'a');seen=log;
+  if(V.p==='live'&&log.length>seen.length)ballTo(log.at(-1));seen=log;
   const g=had&&byId(had);if(g&&!g.del&&!g.done&&!isCtl(g)){had=null;sh=null;const y=scrollY;render();scrollTo(0,y);toast(holders(g).length?`${hnames(g)} styrer nu point`:'Du følger nu med');return}
   if(sh||V.p==='setup'||V.p==='who'&&$('#i-me')?.value||V.p==='ppl'&&$('#i-pl')?.value)return;
   const c=['play','live'].includes(V.p)?T():null;if(c?.rounds&&!c.del&&RO&&atCur&&V.p==='play'&&V.tab==='kampe')V.r=cur(c);
@@ -657,7 +678,7 @@ if(LINK){loadLocal();const k=ls.get(DKEY);if(k&&Array.isArray(k.names))D={...nyK
   if(location.hash!==`#g=${LINK.g}`)history.replaceState(null,'',`#g=${LINK.g}`);
   if(!MIG)V={p:'who'};
   render();pull();goLive()}else welcome();
-const VER='12';
+const VER='13';
 async function fresh_(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==VER&&!sh&&!['live','setup','who'].includes(V.p)&&sessionStorage.getItem('pb-ny')!==v){sessionStorage.setItem('pb-ny',v);location.reload()}}catch{}}
 fresh_();setInterval(()=>document.hidden||fresh_(),60000);document.addEventListener('visibilitychange',()=>document.hidden||fresh_());
