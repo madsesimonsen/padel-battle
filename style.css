@@ -200,7 +200,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;color-scheme:dark;displ
 .g9{grid-template-columns:repeat(9,1fr)}.g9 button{display:grid;place-items:center}.g9 svg{width:18px}
 .mode small{text-wrap:pretty}
 
-.home .logo{background:none;padding:calc(20px) 22px 0;filter:drop-shadow(0 10px 20px rgba(0,0,0,.5))}.home .logo img{display:block;width:100%;max-width:400px;height:auto;margin:0 auto}.home .corner+.logo{padding-top:54px}
+.home .logo{background:none;padding:calc(20px) 22px 0}.home .logo img{display:block;width:100%;max-width:400px;height:auto;margin:0 auto}.home .corner+.logo{padding-top:54px}
 .oth{text-align:center;font-size:14px;color:var(--mist);margin:2px 0 8px}.trs{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0 auto 10px;padding:0 18px;font-size:15px;font-weight:600;color:var(--mist)}.trs svg{width:19px}
 .runs{display:grid;gap:10px}.run{padding:12px 16px 14px;border-radius:32px}.run .tl{padding:4px 6px 10px}.run .tl:last-child{padding-bottom:4px}
 .nyt{margin-top:22px}.nyt svg{width:21px}.sync:empty{padding:6px 0 0}
