@@ -9,7 +9,13 @@ const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return nul
 const CFG=window.PADEL_BATTLE||{};
 // Et tilfældigt nummer, så appen kan se, om det er en anden telefon, der tæller. Det siger intet om, hvem man er.
 const ME=ls.get(MKEY)||Math.random().toString(36).slice(2,10);ls.set(MKEY,ME);
-const other=m=>!!(m.log&&m.by&&m.by.id!==ME),claim=m=>{m.by={id:ME,at:Date.now()}};
+const WKEY='pb-mig-v1';let MIG=ls.get(WKEY);
+// Hvem styrer point: på én bane og i double én telefon ad gangen, på flere baner gerne flere.
+const multi=g=>g.k!=='d'&&g.c>1;
+const holders=g=>{const h=Object.entries(g?.ctl||{}).map(([id,x])=>({id,...x})).sort((x,y)=>y.at-x.at);return multi(g)?h:h.slice(0,1)};
+const isCtl=g=>!!g&&holders(g).some(h=>h.id===ME),hname=h=>h.p&&byId(h.p)?.n||h.n,hnames=g=>holders(g).map(hname).join(' og ');
+const grip=g=>{g.ctl={...(multi(g)?g.ctl:{}),[ME]:{p:MIG?.p||null,n:MIG?.n||'En telefon',at:Date.now()}}};
+const other=(m,g=T())=>!!(m.log&&m.by&&m.by.id!==ME&&holders(g).some(h=>h.id===m.by.id)),claim=m=>{m.by={id:ME,at:Date.now()}};
 function parseLink(s){const g=/[#&?]g=([\w-]{6,40})/.exec(s||''),k=/[#&?]k=([\w-]{8,60})/.exec(s||'');return g?{g:g[1],k:k?k[1]:null}:null}
 function readLink(){ // et taste-link på telefonen bliver ikke glemt, fordi man åbner følg-linket
   const u=parseLink(location.hash),old=ls.get(LKEY);
@@ -36,14 +42,14 @@ function mergeDoc(b,m,t){
   if(o.rounds&&!o.del&&o.rounds.some(r=>!done(r)))o.done=false;o.upd=Math.max(m.upd||0,t.upd||0);return clone(o)}
 function put(d){const i=all.findIndex(x=>x.id===d.id);if(i<0)all.push(d);else all[i]=d}
 let ft;
-function save(d){if(RO)return;d.upd=Date.now();put(d);dirty.add(d.id);persist();clearTimeout(ft);ft=setTimeout(flush,180)}
+function save(d){d.upd=Date.now();put(d);dirty.add(d.id);persist();clearTimeout(ft);ft=setTimeout(flush,180)}
 async function rpc(fn,body){
   const h={apikey:CFG.key,'Content-Type':'application/json'};if(/^eyJ/.test(CFG.key))h.Authorization='Bearer '+CFG.key;
   const c=new AbortController(),to=setTimeout(()=>c.abort(),12000);
   try{const r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body),signal:c.signal});if(!r.ok)throw Error('http '+r.status);return await r.json()}finally{clearTimeout(to)}}
 let busy=false;
 async function flush(){
-  if(busy||RO||!dirty.size)return;busy=true;let sent=false,tries=0;
+  if(busy||!dirty.size)return;busy=true;let sent=false,tries=0;
   try{while(dirty.size&&tries++<40){
     const id=[...dirty][0],d=all.find(x=>x.id===id);if(!d){dirty.delete(id);continue}
     const snap=clone(d),r=await rpc('pb_save',{p_view:LINK.g,p_key:LINK.k,p_id:id,p_rev:meta[id]?.rev||0,p_data:snap});
@@ -282,7 +288,7 @@ function makeScene(){
     hit(s){const z=s==='a'?6.2:-6.2;shot={a:new X.Vector3((Math.random()-.5)*5,.42,-Math.sign(-z)*-1*0+(s==='a'?6.5:-6.5)),b:new X.Vector3((Math.random()<.5?-1:1)*(1.8+Math.random()*2),.42,0),t:0,d:s==='a'?-1:1};shot.a.copy(bp);shot.a.y=.42;shot.b.z=s==='a'?5+Math.random()*3.400:-5-Math.random()*3.4;
       if(Math.sign(shot.a.z)===Math.sign(shot.b.z))shot.a.z*=-1;wake()}};
 }
-const viewOf=()=>V.p==='play'?(V.tab==='resultat'?'result':'play'):['home','setup','live'].includes(V.p)?V.p:'play';
+const viewOf=()=>V.p==='who'?'home':V.p==='play'?(V.tab==='resultat'?'result':'play'):['home','setup','live'].includes(V.p)?V.p:'play';
 function load3(){const s=document.createElement('script');s.src='lib/three.min.js';s.onload=()=>{try{scene3=makeScene();scene3.go(viewOf())}catch(e){document.body.classList.remove('gl');console.warn(e)}};document.head.append(s)}
 // ---------- App ----------
 const MODE={am:['Americano','Ny makker hver runde. Alle samler egne point.'],mex:['Mexicano','Kampene sættes efter stillingen. Nr.\u00a01 og 4 møder nr.\u00a02 og\u00a03.'],hold:['Hold-Americano','Faste makkere. Holdene møder hinanden på skift.'],dbl:['Double','To hold og rigtig score med partier og sæt.']};
@@ -294,7 +300,7 @@ function person(n){const x=people().find(p=>p.n.toLowerCase()===n.toLowerCase())
 
 // ---------- Tegninger ----------
 const S=(d,x='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${x}>${d}</svg>`;
-const I={share:S('<path d="M12 15V3M8 6.500L12 3l4 3.500M6 11H5v10h14V11h-1"/>'),pen:S('<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/>'),back:S('<path d="M15 5l-7 7 7 7"/>'),plus:S('<path d="M12 5v14M5 12h14"/>'),minus:S('<path d="M5 12h14"/>'),x:S('<path d="M6 6l12 12M18 6L6 18"/>'),more:S('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/>'),undo:S('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -3)"/>'),
+const I={ok:S('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),eye:S('<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>'),share:S('<path d="M12 15V3M8 6.500L12 3l4 3.500M6 11H5v10h14V11h-1"/>'),pen:S('<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z"/>'),back:S('<path d="M15 5l-7 7 7 7"/>'),plus:S('<path d="M12 5v14M5 12h14"/>'),minus:S('<path d="M5 12h14"/>'),x:S('<path d="M6 6l12 12M18 6L6 18"/>'),more:S('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/>'),undo:S('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -3)"/>'),
 court:S('<path d="M3 5h18v14H3zM12 3v18M7 5v14M17 5v14M7 12h10"/>'),list:S('<path d="M4 20V11h5v9M9 20V5h6v15M15 20v-7h5v7"/>'),cal:S('<path d="M5 6h14M5 12h14M5 18h9"/>'),
 people:S('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 010 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/>'),flag:S('<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>'),trash:S('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),copy:S('<path d="M8 8h12v12H8zM4 16V4h12"/>')};
 // Padelbane set ovenfra i rigtige mål: 20 x 10 m, servelinje 6,95 m fra nettet.
@@ -393,7 +399,7 @@ function start(){
   const t={id:uid('t'),k:'t',mode:D.mode,pts:D.pts,c:D.c,cn:range(D.c).map(i=>(D.cn[i]||'').trim()||'Bane '+(i+1)),R:D.R,bye:D.bye,start:now,upd:now,done:false,players:D.names.map(n=>{const p=person(n);return{pid:p.id,n:p.n,left:null}}),teams:x.hold?range(x.u).map(i=>[2*i,2*i+1]):null,rounds:[]};
   const ex=r=>fresh(t,r);
   if(D.mode==='mex')t.rounds=[ex(mexNext({order:range(x.n),c:t.c,past:[]}))];else t.rounds=preview(x).map(ex);
-  pv=null;save(t);D={...nyKladde(),names:D.names,mode:D.mode,pts:D.pts,c:D.c,cn:D.cn,bye:D.bye};ls.set(DKEY,D);go({p:'play',id:t.id,tab:'kampe',r:0});
+  pv=null;grip(t);save(t);D={...nyKladde(),names:D.names,mode:D.mode,pts:D.pts,c:D.c,cn:D.cn,bye:D.bye};ls.set(DKEY,D);go({p:'play',id:t.id,tab:'kampe',r:0});
 }
 // Omsæt hold til spillere og giv hver kamp plads til resultat
 const fresh=(t,r)=>({m:r.m.map(m=>({a:t.teams?t.teams[m.a[0]]:m.a,b:t.teams?t.teams[m.b[0]]:m.b,s:null,log:'',sv:0,at:0})),rest:r.rest});
@@ -416,9 +422,9 @@ function replan(t){ // nyt program for de runder, ingen er begyndt på
 }
 
 function dstart(v){
-  const x=setupInfo();if(!x.ok||RO)return;const p=D.names.map(n=>person(n).id),old=D.date&&D.date!==today();
+  const x=setupInfo();if(!x.ok)return;const p=D.names.map(n=>person(n).id),old=D.date&&D.date!==today();
   const d={id:uid('d'),k:'d',start:old?new Date(D.date+'T12:00').getTime():Date.now(),a:p.slice(0,2),b:p.slice(2),best:D.best,gp:D.gp,log:'',sv:0,sets:null,win:null,done:false};
-  save(d);D={...D,date:''};ls.set(DKEY,D);V={p:'dbl',id:d.id};if(v==='live')go({p:'live',id:d.id});else{go({p:'dbl',id:d.id});openSets(d)}}
+  grip(d);save(d);D={...D,date:''};ls.set(DKEY,D);V={p:'dbl',id:d.id};if(v==='live')go({p:'live',id:d.id});else{go({p:'dbl',id:d.id});openSets(d)}}
 function openSets(d){const s=dview(d).sets,c=range(d.best).map(i=>s[i]?[...s[i]]:[null,null]);open({k:'sets',c,at:0})}
 
 // ---------- Visninger ----------
@@ -426,17 +432,23 @@ const dag=d=>new Date(d).toLocaleDateString('da-DK',{day:'numeric',month:'short'
 const dteam=(d,i,j=' og ')=>d[i?'b':'a'].map(pn_).join(j);
 const isRun=g=>g.k==='d'?!g.done:!g.done;
 const nav=on=>`<div class="gapb"></div><nav class="tabs glass" style="--i:${on}">${[['home','Spil',I.court],['hist','Historik',I.cal],['ppl','Spillere',I.people]].map(([a,l,i],k)=>`<button aria-current="${k===on?'page':'false'}" aria-selected="${k===on}" data-a="${a}">${i}${l}</button>`).join('')}</nav><div class="foot"></div>`;
+const who_=g=>{if(g.done)return'';const h=holders(g);return`<small>${isCtl(g)?'<i class="dot"></i>Du styrer point'+(h.length>1?' sammen med '+esc(h.filter(x=>x.id!==ME).map(hname).join(' og ')):''):h.length?`<i class="dot"></i>${esc(hnames(g))} styrer point`:'Ingen styrer point'}</small>`};
+const styr=g=>`<div class="next"><button class="btn ln glass" data-a="ctl">${I.pen}${g.done?'Ret resultater':'Styr point'}</button></div>`;
 function gameRow(g){
   let t,u,v;
   if(g.k==='d'){const r=dview(g);t=r.win!=null?`${esc(dteam(g,r.win))} vandt`:`${esc(dteam(g,0,' / '))} mod ${esc(dteam(g,1,' / '))}`;
     u=r.win!=null?`Double mod ${esc(dteam(g,1-r.win))}`:g.done?'Double, ufærdig':'Double, i gang';v=r.sets.map(s=>r.win===1?`${s[1]}-${s[0]}`:`${s[0]}-${s[1]}`).join(' ')||'0-0'}
   else if(g.done){const R=table(g),w=R.filter(q=>q.pos===1);t=w.map(q=>esc(q.name)).join(' og ')+' vandt';u=`${MODE[g.mode][0]} med ${g.players.length}`;v=w[0].p}
   else{t=`${MODE[g.mode][0]} med ${g.players.length}`;u='I gang';v=`${played(g)}/${totalM(g)}`}
-  return`<button class="tl" data-a="open" data-v="${esc(g.id)}"><span><b>${t}</b><small>${isRun(g)?'<i class="dot"></i>':''}${u}, ${dag(g.start)}</small></span><span class="pc ${g.k==='d'?'sm':''}">${v}</span></button>`}
+  return`<button class="tl" data-a="open" data-v="${esc(g.id)}"><span><b>${t}</b><small>${isRun(g)?'<i class="dot"></i>':''}${u}, ${!g.done&&holders(g).length?(isCtl(g)?'du styrer':esc(hnames(g))+' styrer'):dag(g.start)}</small></span><span class="pc ${g.k==='d'?'sm':''}">${v}</span></button>`}
+const myName=()=>MIG?.p&&byId(MIG.p)?.n||MIG?.n||'ukendt';
+function setMe(m){if(!m)return;MIG=m;ls.set(WKEY,m);
+  all.forEach(g=>{if(!g.done&&g.ctl?.[ME]){g.ctl[ME].p=m.p;g.ctl[ME].n=m.n;save(g)}});go({p:'home'});toast(`Hej ${myName()}`)}
+function whoView(){const P=people();$('#app').innerHTML=`<main class="home who"><h1 class="logo"><img src="logo.svg" alt="Padel Battle" width="1668" height="472"></h1><div class="gap"></div><div class="card glass"><h2>Hvem er du?</h2>${P.length?`<div class="chips">${P.map(p=>`<button class="chip ${MIG?.p===p.id?'on':''}" data-a="me" data-v="${esc(p.id)}">${esc(p.n)}</button>`).join('')}</div><p class="hint">Står du ikke på listen, så skriv dit navn.</p>`:'<p class="hint">Skriv dit navn. Telefonen husker det fremover.</p>'}<form class="add" id="f-me"><input id="i-me" placeholder="Dit navn" aria-label="Dit navn" maxlength="18" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"><button class="go" aria-label="Fortsæt">${I.ok}</button></form></div></main>`}
 function welcome(){document.body.classList.remove('soft');$('#app').innerHTML=`<main class="home"><h1 class="logo"><img src="logo.svg" alt="Padel Battle" width="1668" height="472"></h1><div class="gap"></div><div class="card glass"><p class="sub">Åbn linket, du har fået af gruppen, eller sæt det ind her.</p><form id="f-link"><input class="fld" id="i-link" placeholder="Link til gruppen" aria-label="Link til gruppen" autocomplete="off" autocapitalize="off"><p class="err" id="l-err" role="alert"></p><button class="btn go" style="margin-top:10px">Åbn gruppen</button></form></div></main>`}
 function home(){
   const G=games(),run=G.filter(isRun);
-  $('#app').innerHTML=`<main class="home ${run.length?'has':''}"><button class="ic glass corner" data-a="share" aria-label="Del">${I.share}</button><h1 class="logo"><img src="logo.svg" alt="Padel Battle" width="1668" height="472"></h1><div class="gap"></div>${run.length?`<div class="runs">${run.slice(0,4).map(g=>`<div class="card glass run">${gameRow(g)}${run.length===1?`<button class="btn go" data-a="open" data-v="${esc(g.id)}">Fortsæt</button>`:''}</div>`).join('')}</div><button class="btn ln glass nyt" data-a="new">${I.plus}Nyt spil</button>`:`<div class="card glass"><p class="sub">${G.length?'Klar til næste battle?':'Spil Americano, Mexicano eller almindelig double.'}</p><button class="btn go" data-a="new">Nyt spil</button></div>`}<p class="sync">${syncTxt()}</p></main>${nav(0)}`}
+  $('#app').innerHTML=`<main class="home ${run.length?'has':''}"><button class="ic glass corner" data-a="share" aria-label="Del">${I.share}</button><h1 class="logo"><img src="logo.svg" alt="Padel Battle" width="1668" height="472"></h1><div class="gap"></div>${run.length?`<div class="runs">${run.slice(0,4).map(g=>`<div class="card glass run">${gameRow(g)}${run.length===1?`<button class="btn go" data-a="open" data-v="${esc(g.id)}">${isCtl(g)?'Fortsæt':'Følg med'}</button>`:''}</div>`).join('')}</div><button class="btn ln glass nyt" data-a="new">${I.plus}Nyt spil</button>`:`<div class="card glass"><p class="sub">${G.length?'Klar til næste battle?':'Spil Americano, Mexicano eller almindelig double.'}</p><button class="btn go" data-a="new">Nyt spil</button></div>`}<p class="sync">${syncTxt()}</p></main>${nav(0)}`}
 const trashed=()=>all.filter(g=>g.del&&g.k!=='p'&&(g.a?.length||g.players?.length)).sort((a,b)=>(b.delAt||0)-(a.delAt||0));
 function hist(){
   if(V.f==='del'){const X=trashed();$('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="hist" aria-label="Tilbage">${I.back}</button><h1>Historik</h1><span class="ic"></span></div><div class="prog big1"><h2>Papirkurv</h2></div><div class="old glass">${X.length?X.map(g=>{const t=g.k==='d'?esc(dteam(g,0,' / '))+' mod '+esc(dteam(g,1,' / ')):MODE[g.mode][0]+' med '+g.players.length;return`<div class="tl"><span><b>${t}</b><small>Spillet ${dag(g.start)}</small></span><button class="chip" data-a="restore" data-v="${esc(g.id)}">Gendan</button></div>`}).join(''):'<p class="tom">Papirkurven er tom.</p>'}</div>${nav(1)}`;return}
@@ -452,26 +464,27 @@ function personView(){
   const rows=(o,min=1)=>Object.entries(o).filter(([,x])=>x.n>=min),best=s&&rows(s.mate).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n||b[1].n-a[1].n)[0],am=s&&rows(s.tm).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n)[0];
   const num=(n,l)=>`<div><strong>${n}</strong><small>${l}</small></div>`;
   const G=games().filter(g=>g.done&&(g.k==='d'?[...g.a,...g.b].includes(id):g.players.some(p=>p.pid===id))).slice(0,5);
-  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="ppl" aria-label="Tilbage">${I.back}</button><h1>Spiller</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="ren" aria-label="Ret navn">${I.pen}</button>`}</div><div class="prog big1"><h2>${esc(pn_(id))}</h2></div>
+  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="ppl" aria-label="Tilbage">${I.back}</button><h1>Spiller</h1><button class="ic glass" data-a="ren" aria-label="Ret navn">${I.pen}</button></div><div class="prog big1"><h2>${esc(pn_(id))}</h2></div>
 ${s?.d||s?.un?`<section class="sec"><h2>Double</h2><div class="nums">${num(s.w,'vundet')}${num(s.l,'tabt')}${num(pct(s.w,s.d),'sejre')}</div>${s.form.length?`<p class="lbl">Seneste ${s.form.length===1?'kamp':s.form.length+' kampe'}, nyeste til højre</p><div class="form">${s.form.map(w=>`<i class="${w?'w':''}">${w?'V':'T'}</i>`).join('')}</div>`:''}${best?`<p class="lbl">Bedste makker</p><p class="val">${esc(pn_(best[0]))}<span>${best[1].w} af ${best[1].n} vundet</span></p>`:''}${rows(s.vs).length?`<p class="lbl">Mod de andre</p>${rows(s.vs).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<div class="vs"><span>${esc(pn_(k))}</span><div class="bar"><u style="width:${x.w/x.n*100}%"></u></div><b>${x.w}-${x.n-x.w}</b></div>`).join('')}`:''}${s.un?`<p class="hint">${s.un} ${s.un===1?'ufærdig kamp':'ufærdige kampe'} tæller ikke med.</p>`:''}</section>`:''}
 ${s?.bt?`<section class="sec"><h2>Americano og Mexicano</h2><div class="nums">${num(s.t,s.t===1?'turnering':'turneringer')}${num(s.tw,'vundet')}${num(pct(s.bw,s.bt),'af boldene')}</div>${am?`<p class="lbl">Bedste makker</p><p class="val">${esc(pn_(am[0]))}<span>${pct(am[1].w,am[1].n)} af boldene</span></p>`:''}</section>`:''}
-${!s?'<div class="old glass"><p class="tom">Ingen resultater endnu.</p></div>':''}${G.length?`<h3 class="mon">Seneste</h3><div class="old glass">${G.map(gameRow).join('')}</div>`:''}${!any&&!RO?'<div class="next"><button class="btn ln" data-a="askpdel">Slet spiller</button></div>':''}${nav(2)}`}
+${!s?'<div class="old glass"><p class="tom">Ingen resultater endnu.</p></div>':''}${G.length?`<h3 class="mon">Seneste</h3><div class="old glass">${G.map(gameRow).join('')}</div>`:''}${!any?'<div class="next"><button class="btn ln" data-a="askpdel">Slet spiller</button></div>':''}${nav(2)}`}
 function dbl(){
   const d=T(),r=dview(d),c=r.c,play=r.live&&d.log;
   const half=(k,i)=>`<span class="half ${k} ${r.win===i?'win':''}"><span class="pill">${esc(pn_(d[k][0]))}</span><strong class="${r.sets.length||play?'':'no'}">${r.won[i]}</strong><span class="pill">${esc(pn_(d[k][1]))}</span></span>`;
-  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${dato(d.start)}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="dmenu" aria-label="Flere valg">${I.more}</button>`}</div>
+  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${dato(d.start)}${who_(d)}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="dmenu" aria-label="Flere valg">${I.more}</button>`}</div>
 <div class="prog big1"><h2>Double</h2></div><article class="crt glass"><header><b>${r.win!=null?'Færdig':d.done?'Ufærdig':play?'I gang':'Klar til start'}</b><span>${d.best===1?'Ét sæt':'Bedst af tre sæt'}${d.gp?', golden point':''}</span></header><div class="court">${topCourt}${half('a',0)}${half('b',1)}</div>
 ${r.sets.length||play?`<table class="brd"><tbody>${[0,1].map(i=>`<tr class="${r.win===i?'w':''}"><th>${esc(dteam(d,i,' / '))}</th>${r.sets.map(s=>`<td class="${s[i]>s[1-i]?'hi':''}">${s[i]}</td>`).join('')}${play&&c.win==null?`<td class="pt">${c.lab(i)}</td>`:''}</tr>`).join('')}</tbody></table>`:''}
-${d.done?(RO?'':`<button class="btn ln" style="margin-top:8px" data-a="sets">Ret sæt</button>`):RO?(play?'<button class="btn go" style="margin-top:8px" data-a="live">Se live</button>':''):`<div class="two"><button class="btn go" data-a="live">${play?(other(d)?'Se live':'Fortsæt live'):'Tæl live'}</button><button class="btn ln" data-a="sets">Tast sæt</button></div>`}</article>${d.done&&!RO?'<div class="next"><button class="btn wht" data-a="new">Nyt spil</button></div>':''}${nav(V.from==='home'||!V.from?0:V.from==='hist'?1:2)}`}
+${d.done?(RO?'':`<button class="btn ln" style="margin-top:8px" data-a="sets">Ret sæt</button>`):RO?(play?'<button class="btn go" style="margin-top:8px" data-a="live">Se live</button>':''):`<div class="two"><button class="btn go" data-a="live">${play?(other(d)?'Se live':'Fortsæt live'):'Tæl live'}</button><button class="btn ln" data-a="sets">Tast sæt</button></div>`}</article>${RO?styr(d):''}${d.done?'<div class="next"><button class="btn wht" data-a="new">Nyt spil</button></div>':''}${nav(V.from==='home'||!V.from?0:V.from==='hist'?1:2)}`}
+const FOLG=g=>`<p class="oth">${holders(g).length?esc(hnames(g))+' styrer point':'Ingen styrer point'}</p><button class="btn ln" data-a="ctl">Styr point</button>`;
 const TAKE='<p class="oth">En anden telefon tæller</p><button class="btn go" data-a="take">Overtag tælling</button>';
 function dlive(d){
   if(d.done){V={...V,p:'dbl'};return dbl()}
-  const ps=other(d),c=dcalc(d),ord=[d.a[0],d.b[0],d.a[1],d.b[1]],sv=ord[(c.serve+d.sv)%4],full=c.win!=null,n=d.log.length,all2=full?c.sets:[...c.sets,c.g];
+  const ps=RO||other(d),c=dcalc(d),ord=[d.a[0],d.b[0],d.a[1],d.b[1]],sv=ord[(c.serve+d.sv)%4],full=c.win!=null,n=d.log.length,all2=full?c.sets:[...c.sets,c.g];
   const pn=s=>`<span class="pn">${s.map(i=>`<span class="pill ${!full&&i===sv?'on':''}">${!full&&i===sv?'<i class="bl"></i>':''}${esc(pn_(i))}</span>`).join('')}</span>`,big=i=>full?c.won[i]:c.lab(i);
   $('#app').innerHTML=`<div class="live"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk tælling">${I.x}</button><div class="sst glass">${all2.map((s,i)=>`<span class="${!full&&i===all2.length-1?'on':''}"><b>${s[0]}</b><b>${s[1]}</b></span>`).join('')}</div><span class="ic nil"></span></div>
 <div class="lc"><button class="up" data-a="pt" data-v="a" aria-label="Point til ${esc(dteam(d,0))}, har ${big(0)}">${pn(d.a)}<strong class="n3">${big(0)}</strong></button><button class="dn" data-a="pt" data-v="b" aria-label="Point til ${esc(dteam(d,1))}, har ${big(1)}"><strong class="n3">${big(1)}</strong>${pn(d.b)}</button></div>
-<div class="lp glass"><div class="sv">${full?`<b>${esc(dteam(d,c.win))} vandt</b><small>${c.sets.map(s=>s.join('-')).join(', ')}</small>`:c.gold?`<b>Golden point</b><small>${esc(pn_(sv))} server. Modtagerne vælger side</small>`:n?`<b>${esc(pn_(sv))} server fra ${c.right?'højre':'venstre'}</b><small>${c.tb?'Tiebreak til 7':`Parti ${c.g[0]+c.g[1]+1} i ${c.sets.length+1}. sæt`}</small>`:`<b>${esc(pn_(sv))} server først</b><small>Tryk på den halvdel, der vinder bolden</small>`}</div>
-${ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled'}>Fortryd</button>${full?'<button class="btn go" data-a="dsave">Gem resultat</button>':n?'<button class="btn ln" data-a="exit">Pause</button>':'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`}
+<div class="lp glass"><div class="sv">${full?`<b>${esc(dteam(d,c.win))} vandt</b><small>${c.sets.map(s=>s.join('-')).join(', ')}</small>`:c.gold?`<b>Golden point</b><small>${esc(pn_(sv))} server. Modtagerne vælger side</small>`:n?`<b>${esc(pn_(sv))} server fra ${c.right?'højre':'venstre'}</b><small>${c.tb?'Tiebreak til 7':`Parti ${c.g[0]+c.g[1]+1} i ${c.sets.length+1}. sæt`}</small>`:`<b>${esc(pn_(sv))} server først</b><small>${RO?'Kampen er ikke i gang endnu':'Tryk på den halvdel, der vinder bolden'}</small>`}</div>
+${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled'}>Fortryd</button>${full?'<button class="btn go" data-a="dsave">Gem resultat</button>':n?'<button class="btn ln" data-a="exit">Pause</button>':'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`}
 function readSets(c,best){const s=[];let end=false;for(const x of c){const a=x[0]!=null,b=x[1]!=null;if(!a&&!b){end=true;continue}if(a!==b)return{err:'Der mangler et tal i et sæt.'};if(end)return{err:'Udfyld sættene i rækkefølge.'};s.push(x)}
   if(!s.length)return{err:'Tast det første sæt.'};const r=setsResult(s,best);
   if(r.bad>=0&&r.bad<s.length-1)return{err:`${r.bad+1}. sæt kan ikke ende ${s[r.bad].join('-')}.`};
@@ -480,7 +493,7 @@ function readSets(c,best){const s=[];let end=false;for(const x of c){const a=x[0
   return{sets:s,win:r.win}}
 function setsSheet(d,hd){const r=readSets(sh.c,d.best);
   return hd('Tast sæt')+`<div class="stg" style="--n:${d.best}"><span></span>${range(d.best).map(i=>`<small>${i+1}. sæt</small>`).join('')}${[0,1].map(t=>`<span class="tn">${d[t?'b':'a'].map(x=>`<b>${esc(pn_(x))}</b>`).join('')}</span>${range(d.best).map(i=>{const k=i*2+t,v=sh.c[i][t];return`<button class="${sh.at===k?'on':''}" data-a="cell" data-v="${k}" aria-label="${i+1}. sæt, hold ${t+1}">${v??''}</button>`}).join('')}`).join('')}</div><div class="grid g9">${range(8).map(i=>`<button data-a="key" data-v="${i}">${i}</button>`).join('')}<button data-a="key" data-v="" aria-label="Slet tal">${I.x}</button></div><button class="btn go" data-a="setsave" ${r.err?'disabled':''}>${r.err||(r.win==null?'Gem som ufærdig':'Gem resultat')}</button>${!r.err&&r.win==null?'<p>En ufærdig kamp kommer i historikken, men tæller ikke i statistikken.</p>':''}`}
-const shareSheet=hd=>hd('Del Padel Battle')+`<div class="mn"><button data-a="shl" data-v="g">${I.share}<span>Del gruppens link<small>Alle med linket kan følge med, tælle og rette</small></span></button></div>`;
+const shareSheet=hd=>hd('Del Padel Battle')+`<div class="mn"><button data-a="shl" data-v="g">${I.share}<span>Del gruppens link<small>Alle med linket kan følge med og styre point</small></span></button><button data-a="who">${I.people}<span>Du er ${esc(myName())}<small>Skift, hvis det ikke passer</small></span></button></div>`;
 function courtCard(t,r,ri,m,mi){
   const s=m.s,lv=!s&&m.log,a=s?s[0]:m.log.split('a').length-1,b=s?s[1]:m.log.split('b').length-1;
   const half=(c,p,v,w)=>`<span class="half ${c} ${w?'win':''}"><span class="pill">${esc(nm(t,p[0]))}</span><strong class="${s||lv?'':'no'}">${s||lv?v:0}</strong><span class="pill">${esc(nm(t,p[1]))}</span></span>`;
@@ -492,7 +505,7 @@ function play(){
   const t=T();if(!t||t.del)return go({p:'home'});
   V.tab??='kampe';V.r=Math.max(0,Math.min(V.r??cur(t),t.R-1));
   const body=V.tab==='stilling'?standing(t):V.tab==='program'?program(t):V.tab==='resultat'?result(t):matches(t);
-  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${MODE[t.mode][0]}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="menu" aria-label="Flere valg">${I.more}</button>`}</div>${body}<div class="gapb"></div>
+  $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${MODE[t.mode][0]}${who_(t)}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="menu" aria-label="Flere valg">${I.more}</button>`}</div>${body}<div class="gapb"></div>
 <nav class="tabs glass" role="tablist" style="--i:${V.tab==='program'?2:V.tab==='kampe'?0:1}">${[['kampe','Kampe',I.court],['stilling',t.done?'Resultat':'Stilling',I.list],['program','Program',I.cal]].map(([k,l,i])=>`<button role="tab" aria-selected="${V.tab===k||(k==='stilling'&&V.tab==='resultat')}" data-a="tab" data-v="${k}">${i}${l}</button>`).join('')}</nav><div class="foot"></div>`;
 }
 function matches(t){
@@ -502,7 +515,7 @@ function matches(t){
   if(!r)return head+`<p class="note">Kampene i runde ${ri+1} sættes efter stillingen, når runde ${ri} er færdig.</p><div class="next"><button class="btn wht" data-a="round" data-v="${c}">Gå til runde ${c+1}</button></div>`;
   const pts=comp(t),rest=r.rest.length?`<div class="rest"><b>Sidder over</b><span>${r.rest.map(x=>esc(t.teams?side(t,t.teams[x]).join(' / '):nm(t,x))).join(', ')}</span>${pts?`<small>${fin?'Fik':'Får'} ${pts} point</small>`:''}</div>`:'';
   const nx=allDone(t)?`<div class="next"><button class="btn go" data-a="finish">Se resultatet</button></div>`:fin?`<div class="next"><button class="btn go" data-a="round" data-v="${ri+1<t.R&&!(t.rounds[ri+1]&&done(t.rounds[ri+1]))?ri+1:c}">Videre til runde ${(ri+1<t.R&&!(t.rounds[ri+1]&&done(t.rounds[ri+1]))?ri+1:c)+1}</button></div>`:'';
-  return head+(fin?nx:'')+r.m.map((m,i)=>courtCard(t,r,ri,m,i)).join('')+rest+(fin?'':nx);
+  return head+(fin?nx:'')+r.m.map((m,i)=>courtCard(t,r,ri,m,i)).join('')+rest+(fin?'':nx)+(RO?styr(t):'');
 }
 function rowsHtml(t){const R=table(t),mx=Math.max(1,R[0].p);return`<ol class="lead">${R.map(q=>`<li class="${q.out?'out':''}"><em>${q.pos}</em><div><b>${esc(q.name)}</b><small>${q.k} ${q.k===1?'kamp':'kampe'}, ${q.w} vundet${q.d?`, ${q.d} uafgjort`:''}${q.by?`, ${q.by} på bænken`:''}${q.out?', gået hjem':''}</small><div class="bar"><u style="width:${q.p/mx*100}%"></u></div></div><strong>${q.p}</strong></li>`).join('')}</ol>`}
 const tie=t=>`Flest point vinder. Ved lige mange point afgør antal vundne kampe.${comp(t)&&t.rounds.some(r=>r.rest.length)?` En runde på bænken giver ${comp(t)} point.`:''}`;
@@ -518,14 +531,14 @@ function result(t){
   return`<div class="vind"><h2>${w.map(q=>esc(q.name)).join(' og ')}</h2><p>${w.length>1?'deler sejren':'vinder'} med ${w[0].p} point${played(t)<totalM(t)?' efter '+played(t)+' kampe':''}</p></div><div class="pod">${p(1)}${p(0)}${p(2)}</div>${rowsHtml(t)}<p class="note">${tie(t)}</p><div class="next"><button class="btn wht" data-a="copy">${I.copy.replace('<svg','<svg width="22"')}Kopiér resultatet</button></div>`;
 }
 function live(){
-  const t=T();if(t?.k==='d')return dlive(t);const m=t?.rounds[V.r]?.m[V.m];if(!m)return go({p:'home'});if(m.s){V={...V,p:'play',tab:'kampe'};return play()}const ps=other(m);
+  const t=T();if(t?.k==='d')return dlive(t);const m=t?.rounds[V.r]?.m[V.m];if(!m)return go({p:'home'});if(m.s){V={...V,p:'play',tab:'kampe'};return play()}const ps=RO||other(m);
   const a=m.log.split('a').length-1,b=m.log.length-a,n=a+b,k=serveRun(t.pts),ord=[m.a[0],m.b[0],m.a[1],m.b[1]],full=n>=t.pts,sv=ord[((n/k|0)+m.sv)%4];
   const pn=s=>`<span class="pn">${s.map(i=>`<span class="pill ${!full&&i===sv?'on':''}">${!full&&i===sv?'<i class="bl"></i>':''}${esc(nm(t,i))}</span>`).join('')}</span>`;
   $('#app').innerHTML=`<div class="live"><div class="lt"><button class="ic glass" data-a="exit" aria-label="Luk tælling">${I.x}</button><p><b>${esc(cname(t,V.m))}</b><small>Runde ${V.r+1}</small></p><span class="ic nil"></span></div>
 <div class="trk" role="progressbar" aria-valuemin="0" aria-valuemax="${t.pts}" aria-valuenow="${n}"><u style="width:${n/t.pts*100}%"></u></div>
 <div class="lc"><button class="up" data-a="pt" data-v="a" aria-label="Point til ${esc(side(t,m.a).join(' og '))}, har ${a}">${pn(m.a)}<strong class="n3">${a}</strong></button><button class="dn" data-a="pt" data-v="b" aria-label="Point til ${esc(side(t,m.b).join(' og '))}, har ${b}"><strong class="n3">${b}</strong>${pn(m.b)}</button></div>
-<div class="lp glass"><div class="sv">${full?`<b>Kampen er slut</b><small>${a===b?'Uafgjort':esc(side(t,a>b?m.a:m.b).join(' og '))+' vandt'}</small>`:n?`<b>${esc(nm(t,sv))} server fra ${n%k%2?'venstre':'højre'}</b><small>Serv ${n%k+1} af ${k}. ${t.pts-n} ${t.pts-n===1?'bold':'bolde'} tilbage</small>`:`<b>${esc(nm(t,sv))} server først</b><small>Tryk på den halvdel, der vinder bolden</small>`}</div>
-${ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled style="box-shadow:none"'}>Fortryd</button>${full?'<button class="btn go" data-a="savelive">Gem resultat</button>':n?`<button class="btn ln" data-a="score" data-r="${V.r}" data-m="${V.m}">Tast resultat</button>`:'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`;
+<div class="lp glass"><div class="sv">${full?`<b>Kampen er slut</b><small>${a===b?'Uafgjort':esc(side(t,a>b?m.a:m.b).join(' og '))+' vandt'}</small>`:n?`<b>${esc(nm(t,sv))} server fra ${n%k%2?'venstre':'højre'}</b><small>Serv ${n%k+1} af ${k}. ${t.pts-n} ${t.pts-n===1?'bold':'bolde'} tilbage</small>`:`<b>${esc(nm(t,sv))} server først</b><small>${RO?'Kampen er ikke i gang endnu':'Tryk på den halvdel, der vinder bolden'}</small>`}</div>
+${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled style="box-shadow:none"'}>Fortryd</button>${full?'<button class="btn go" data-a="savelive">Gem resultat</button>':n?`<button class="btn ln" data-a="score" data-r="${V.r}" data-m="${V.m}">Tast resultat</button>`:'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`;
 }
 
 // ---------- Ark ----------
@@ -536,18 +549,20 @@ function sheet(){
     h=hd(`${esc(cname(t,sh.m))}, runde ${sh.r+1}`)+`<div class="sides" role="radiogroup" aria-label="Hvis point taster du?">${[[m.a,A],[m.b,B]].map(([p,x],i)=>`<button role="radio" aria-checked="${sh.s===i}" data-a="sside" data-v="${i}">${side(t,p).map(n=>`<span>${esc(n)}</span>`).join('')}<strong>${x??'–'}</strong></button>`).join('')}</div><p>Vælg det markerede holds point. Det andet hold får resten af de ${t.pts}.</p><div class="grid">${range(t.pts+1).map(i=>`<button data-a="sval" data-v="${i}" aria-pressed="${v===i}">${i}</button>`).join('')}</div><button class="btn go" data-a="ssave" ${v==null?'disabled':''}>${v==null?'Vælg point':'Gem resultat'}</button>${m.s?'<button class="btn red" data-a="sclear">Slet resultatet</button>':''}`}
   if(sh.k==='sets')h=setsSheet(t,hd);
   if(sh.k==='share')h=shareSheet(hd);
-  if(sh.k==='dmenu')h=hd('Double')+`<div class="mn">${t.done?`${t.log?`<button data-a="dreopen">${I.undo}<span>Fortsæt kampen</span></button>`:''}`:`<button data-a="dend">${I.flag}<span>Gem som ufærdig<small>Kommer i historikken uden en vinder</small></span></button>`}<button data-a="askdel">${I.trash}<span>Slet kampen</span></button></div>`;
+  if(sh.k==='dmenu')h=hd('Double')+`<div class="mn">${t.done?`${t.log?`<button data-a="dreopen">${I.undo}<span>Fortsæt kampen</span></button>`:''}`:`<button data-a="dend">${I.flag}<span>Gem som ufærdig<small>Kommer i historikken uden en vinder</small></span></button>`}<button data-a="slip">${I.eye}<span>Stop styring<small>Du går over til at følge med</small></span></button><button data-a="askdel">${I.trash}<span>Slet kampen</span></button></div>`;
   if(sh.k==='name')h=hd('Ret navn')+`<form id="f-name"><input class="fld" id="i-nm" value="${esc(pn_(sh.id))}" maxlength="18" aria-label="Navn" autocomplete="off"><p class="err" id="n-err" role="alert"></p><button class="btn go">Gem navn</button></form>`;
-  if(sh.k==='menu')h=hd('Turnering')+`<div class="mn"><button data-a="players">${I.people}<span>Spillere<small>${t.teams?'Ret navne':'Ret navne, tilføj en ny, eller meld en fra'}</small></span></button>${!t.done&&t.R<30?`<button data-a="more">${I.plus}<span>Tilføj en runde</span></button>`:''}${t.done?`<button data-a="reopen">${I.undo}<span>Genåbn turneringen</span></button>`:played(t)?`<button data-a="askend">${I.flag}<span>Afslut nu<small>Stillingen bliver slutresultatet</small></span></button>`:''}<button data-a="askdel">${I.trash}<span>Slet turneringen</span></button></div>`;
+  if(sh.k==='menu')h=hd('Turnering')+`<div class="mn"><button data-a="players">${I.people}<span>Spillere<small>${t.teams?'Ret navne':'Ret navne, tilføj en ny, eller meld en fra'}</small></span></button>${!t.done&&t.R<30?`<button data-a="more">${I.plus}<span>Tilføj en runde</span></button>`:''}${t.done?`<button data-a="reopen">${I.undo}<span>Genåbn turneringen</span></button>`:played(t)?`<button data-a="askend">${I.flag}<span>Afslut nu<small>Stillingen bliver slutresultatet</small></span></button>`:''}<button data-a="slip">${I.eye}<span>Stop styring<small>Du går over til at følge med</small></span></button><button data-a="askdel">${I.trash}<span>Slet turneringen</span></button></div>`;
   if(sh.k==='ask')h=`<h2>${sh.h}</h2><p>${sh.p}</p><button class="btn go" data-a="${sh.y}">${sh.b}</button><button class="btn ln" data-a="close">Fortryd</button>`;
   if(sh.k==='players')h=hd('Spillere')+`<ul class="pl">${t.players.map((p,i)=>`<li class="${p.left!=null?'gone':''}"><input id="p-${i}" data-p="${i}" value="${esc(pname(p))}" maxlength="18" aria-label="Navn">${t.teams||t.done?'':p.left!=null?`<button data-a="rejoin" data-v="${i}">Er tilbage</button>`:`<button data-a="leave" data-v="${i}">Går hjem</button>`}</li>`).join('')}</ul><p class="err" id="p-err" role="alert">${esc(sh.e||'')}</p>${t.teams||t.done?'':`<form class="add" id="f-late" style="margin-top:12px"><input id="i-late" class="fld" placeholder="Ny spiller" aria-label="Ny spiller" maxlength="18" autocomplete="off"><button class="go" aria-label="Tilføj">${I.plus}</button></form><p style="color:var(--mist);font-size:14px;margin-top:10px">Runder, der er i gang, ændres ikke. Resten af programmet lægges om.${t.bye?` En ny spiller får ${comp(t)} point for hver færdig runde.`:''}</p>`}`;
   const sc=el.querySelector('.sh')?.scrollTop||0,was=!!el.firstChild;
   el.innerHTML=`<div class="ov" data-a="ovl"><div class="sh" role="dialog" aria-modal="true" tabindex="-1">${h}</div></div>`;
   if(was){el.firstChild.style.animation='none';$('.sh').style.animation='none';$('.sh').scrollTop=sc}else $('.sh').focus({preventScroll:true});
 }
+let had=null,atCur=false;
 function render(){
-  if(['play','live','dbl'].includes(V.p)&&(!T()||T().del)||V.p==='person'&&!byId(V.id)||RO&&V.p==='setup')V={p:'home'};
-  ({home,setup,play,live,dbl,hist,ppl,person:personView})[V.p]();sheet();scene3?.go(viewOf());$('#dim').style.opacity=V.p==='home'||V.p==='live'?0:V.tab==='resultat'&&V.p==='play'?.6:1;document.body.classList.toggle('soft',['setup','dbl','hist','ppl','person'].includes(V.p)||V.p==='play'&&V.tab!=='resultat');document.body.style.overflow=sh||V.p==='live'?'hidden':'';
+  if(['play','live','dbl'].includes(V.p)&&(!T()||T().del)||V.p==='person'&&!byId(V.id)||V.p==='who'&&!LINK)V={p:'home'};
+  const g=['play','live','dbl'].includes(V.p)?T():null;RO=!!g&&!isCtl(g);had=g&&!RO?g.id:null;if(g?.rounds)atCur=V.r===cur(g);
+  ({home,setup,play,live,dbl,hist,ppl,person:personView,who:whoView})[V.p]();sheet();scene3?.go(viewOf());$('#dim').style.opacity=['home','live','who'].includes(V.p)?0:V.tab==='resultat'&&V.p==='play'?.6:1;document.body.classList.toggle('soft',['setup','dbl','hist','ppl','person'].includes(V.p)||V.p==='play'&&V.tab!=='resultat');document.body.style.overflow=sh||V.p==='live'?'hidden':'';
 }
 const open=s=>{sh=s;sheet();document.body.style.overflow='hidden'},close=()=>{sh=null;render()};
 const ask=(h,p,b,y)=>open({k:'ask',h,p,b,y});
@@ -555,6 +570,10 @@ function text(t){const R=table(t);return`${MODE[t.mode][0]}, ${dato(t.start)}\n\
 
 // ---------- Handlinger ----------
 const A={
+  ctl:()=>{const t=T();if(!holders(t).length||multi(t))return A.grab();const n=hnames(t);ask(`${esc(n)} styrer point`,`Vil du overtage? Telefonen hos ${esc(n)} går over til at følge med.`,'Overtag','grab')},
+  grab:()=>{const t=T();grip(t);save(t);sh=null;render();toast(t.done?'Nu kan du rette':'Nu styrer du point')},
+  slip:()=>{const t=T();if(t.ctl)delete t.ctl[ME];save(t);sh=null;render();toast(t.done?'Færdig med at rette':'Du følger nu med')},
+  who:()=>go({p:'who'}),me:v=>setMe(v?{p:v,n:pn_(v)}:null),
   nop:()=>{},take:()=>{const t=T();claim(t.k==='d'?t:t.rounds[V.r].m[V.m]);save(t);live();toast('Nu tæller du')},
   trash:()=>go({p:'hist',f:'del'}),restore:v=>{const g=byId(v);g.del=false;delete g.delAt;save(g);render();toast('Gendannet')},
   back:()=>go(V.from?{p:V.from,f:V.f,id:V.fid}:{p:'home'}),
@@ -564,9 +583,9 @@ const A={
   swap:v=>{v=+v;if(pick==null)pick=v;else{[D.names[pick],D.names[v]]=[D.names[v],D.names[pick]];pick=null}upd()},
   sets:()=>openSets(T()),cell:v=>{sh.at=+v;sheet()},
   key:v=>{const i=sh.at;sh.c[i>>1][i%2]=v===''?null:+v;if(v!==''&&i<sh.c.length*2-1)sh.at++;sheet()},
-  setsave:()=>{const d=T(),r=readSets(sh.c,d.best);if(r.err)return;Object.assign(d,{sets:r.sets,win:r.win,done:true,log:''});save(d);close();toast(d.win==null?'Gemt som ufærdig':`Gemt. ${dteam(d,d.win)} vandt`)},
-  dsave:()=>{const d=T(),c=dcalc(d);Object.assign(d,{sets:c.sets,win:c.win,done:true});save(d);go({p:'dbl',id:d.id});scene3?.go('result')},
-  dend:()=>{const d=T(),v=dview(d);if(!v.sets.length){close();return toast('Der er ikke spillet noget endnu')}Object.assign(d,{sets:v.sets,win:null,done:true});save(d);close();toast('Gemt som ufærdig')},
+  setsave:()=>{const d=T(),r=readSets(sh.c,d.best);if(r.err)return;Object.assign(d,{sets:r.sets,win:r.win,done:true,log:''});delete d.ctl;save(d);close();toast(d.win==null?'Gemt som ufærdig':`Gemt. ${dteam(d,d.win)} vandt`)},
+  dsave:()=>{const d=T(),c=dcalc(d);Object.assign(d,{sets:c.sets,win:c.win,done:true});delete d.ctl;save(d);go({p:'dbl',id:d.id});scene3?.go('result')},
+  dend:()=>{const d=T(),v=dview(d);if(!v.sets.length){close();return toast('Der er ikke spillet noget endnu')}Object.assign(d,{sets:v.sets,win:null,done:true});delete d.ctl;save(d);close();toast('Gemt som ufærdig')},
   dreopen:()=>{const d=T();if(dcalc(d).win!=null)d.log=d.log.slice(0,-1);Object.assign(d,{sets:null,win:null,done:false});save(d);close()},
   askpdel:()=>ask('Slet spilleren?','Spilleren har ingen kampe, så der går ingen historik tabt.','Slet spiller','pdel'),pdel:()=>{const p=byId(V.id);p.del=true;save(p);go({p:'ppl'});toast('Spilleren er slettet')},
   home:()=>go({p:'home'}),new:()=>go({p:'setup'}),
@@ -584,15 +603,15 @@ const A={
   sclear:()=>{setScore(T(),sh.r,sh.m,null);if(V.tab==='resultat')V.tab='kampe';close();toast('Resultatet er slettet')},
   live:(v,e)=>{V={...V,p:'live',r:+e.dataset.r,m:+e.dataset.m};sh=null;render();try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}},
   exit:()=>{V=T().k==='d'?{...V,p:'dbl'}:{...V,p:'play',tab:'kampe'};render()},
-  pt:v=>{if(RO)return;const t=T();if(t.k==='d'){if(dcalc(t).win!=null)return;if(other(t))return toast('Tryk Overtag tælling for at give point');if(!t.log||!t.by)claim(t);t.log+=v;scene3?.hit(v==='a'?'b':'a');save(t);return live()}const m=t.rounds[V.r].m[V.m];if(m.log.length>=t.pts)return;if(other(m))return toast('Tryk Overtag tælling for at give point');if(!m.log||!m.by)claim(m);m.log+=v;scene3?.hit(v==='a'?'b':'a');save(t);try{navigator.vibrate?.(12)}catch{}live()},
+  pt:v=>{if(RO)return;const t=T();if(t.k==='d'){if(dcalc(t).win!=null)return;if(other(t))return toast('Tryk Overtag tælling for at give point');if(t.by?.id!==ME)claim(t);t.log+=v;scene3?.hit(v==='a'?'b':'a');save(t);return live()}const m=t.rounds[V.r].m[V.m];if(m.log.length>=t.pts)return;if(other(m))return toast('Tryk Overtag tælling for at give point');if(m.by?.id!==ME)claim(m);m.log+=v;scene3?.hit(v==='a'?'b':'a');save(t);try{navigator.vibrate?.(12)}catch{}live()},
   undo:()=>{const t=T();if(t.k==='d'){t.log=t.log.slice(0,-1);save(t);return live()}const m=t.rounds[V.r].m[V.m];if(!m.log)return;m.log=m.log.slice(0,-1);save(t);live()},
   server:()=>{const t=T();if(t.k==='d'){t.sv=(t.sv+1)%4;save(t);return live()}const m=t.rounds[V.r].m[V.m];m.sv=(m.sv+1)%4;save(t);live()},
   savelive:()=>{const t=T(),m=t.rounds[V.r].m[V.m],a=m.log.split('a').length-1;saved(t,V.r,V.m,[a,t.pts-a])},
-  finish:()=>{const t=T();if(!t.done&&!RO){t.done=true;save(t)}V.tab='resultat';render();scrollTo(0,0)},
+  finish:()=>{const t=T();if(!t.done&&!RO){t.done=true;delete t.ctl;save(t)}V.tab='resultat';render();scrollTo(0,0)},
   menu:()=>open({k:'menu'}),close,ovl:(v,e,ev)=>{if(ev.target===e)close()},players:()=>{sh=null;open({k:'players'})},
   more:()=>{const t=T(),k=t.rounds;t.R++;if(t.mode==='mex')mexAdd(t);else{const conv=t.teams?k.map(r=>({rest:r.rest,m:r.m.map(m=>({a:[t.teams.findIndex(x=>x.includes(m.a[0]))],b:[t.teams.findIndex(x=>x.includes(m.b[0]))]}))})):k;t.rounds.push(...schedule({ids:t.teams?range(t.teams.length):active(t),c:t.c,R:1,team:!!t.teams,past:conv}).map(r=>fresh(t,r)))}save(t);close();toast(`Nu er der ${t.R} runder`)},
   askend:()=>{const t=T(),r=t.rounds.findIndex(r=>!done(r)&&touched(r));ask('Afslut turneringen nu?',r>=0?`Runde ${r+1} er ikke færdig. De kampe, der har et resultat, tæller med. Resten droppes.`:'Runder uden resultater droppes. Stillingen bliver slutresultatet.','Afslut turnering','end')},
-  end:()=>{const t=T();t.rounds=t.rounds.filter(r=>r.m.some(m=>m.s));t.rounds.forEach(r=>{if(!done(r)){r.drop=r.m.filter(m=>!m.s).flatMap(m=>t.teams?[...m.a,...m.b].map(x=>t.teams.findIndex(q=>q.includes(x))):[...m.a,...m.b]);r.m=r.m.filter(m=>m.s)}});t.R=t.rounds.length;t.done=true;save(t);V.tab='resultat';V.r=0;close();scrollTo(0,0)},
+  end:()=>{const t=T();t.rounds=t.rounds.filter(r=>r.m.some(m=>m.s));t.rounds.forEach(r=>{if(!done(r)){r.drop=r.m.filter(m=>!m.s).flatMap(m=>t.teams?[...m.a,...m.b].map(x=>t.teams.findIndex(q=>q.includes(x))):[...m.a,...m.b]);r.m=r.m.filter(m=>m.s)}});t.R=t.rounds.length;t.done=true;delete t.ctl;save(t);V.tab='resultat';V.r=0;close();scrollTo(0,0)},
   reopen:()=>{const t=T();t.done=false;save(t);V.tab='kampe';V.r=cur(t);close();toast('Turneringen er åben igen')},
   askdel:()=>T().k==='d'?ask('Slet kampen?','Den lægges i papirkurven under Historik, hvor I kan gendanne den.','Slet kamp','kill'):ask('Slet turneringen?','Den lægges i papirkurven under Historik, hvor I kan gendanne den.','Slet turnering','kill'),
   kill:()=>{const t=T();t.del=true;t.delAt=Date.now();save(t);go(V.from==='hist'?{p:'hist'}:{p:'home'});toast('Lagt i papirkurven')},
@@ -602,11 +621,12 @@ const A={
   copy:async()=>{try{await navigator.clipboard.writeText(text(T()));toast('Resultatet er kopieret')}catch{toast('Kunne ikke kopiere. Tag et skærmbillede i stedet.')}}
 };
 function saved(t,r,m,s){setScore(t,r,m,s);V={...V,p:'play',tab:V.tab==='resultat'?'resultat':'kampe',r};close();toast(s[0]===s[1]?'Gemt. Uafgjort':`Gemt. ${side(t,s[0]>s[1]?t.rounds[r].m[m].a:t.rounds[r].m[m].b).join(' og ')} vandt`)}
-const ROK=new Set('nop back hist ppl filt person share shl home open tab round live exit finish close ovl copy link'.split(' '));
+const ROK=new Set('ctl grab nop back hist ppl filt person share shl home open tab round live exit finish close ovl copy link'.split(' '));
 document.addEventListener('click',ev=>{const e=ev.target.closest('[data-a]');if(!e||e.disabled||RO&&!ROK.has(e.dataset.a))return;A[e.dataset.a]?.(e.dataset.v,e,ev)});
 document.addEventListener('submit',ev=>{ev.preventDefault();
   if(ev.target.id==='f-add'){const i=$('#i-name');addNames(i.value);i.value='';i.focus()}
   if(ev.target.id==='f-link'){const l=parseLink($('#i-link').value);if(!l){$('#l-err').textContent='Det ligner ikke et Padel Battle-link.';return}location.hash=`g=${l.g}${l.k?'&k='+l.k:''}`;location.reload()}
+  if(ev.target.id==='f-me'){const n=$('#i-me').value.trim().replace(/\s+/g,' ');if(n){const p=people().find(x=>x.n.toLowerCase()===n.toLowerCase());setMe(p?{p:p.id,n:p.n}:{p:null,n})}}
   if(ev.target.id==='f-name'){const r=rename(sh.id,$('#i-nm').value);if(r)$('#n-err').textContent=r;else close()}
   if(ev.target.id==='f-late'){const t=T(),n=$('#i-late').value.trim().replace(/\s+/g,' ');if(!n)return;
     if(t.players.some(p=>pname(p).toLowerCase()===n.toLowerCase())){sh.e=`${n} er allerede med.`;return sheet()}
@@ -623,16 +643,21 @@ let seen='';
 function changed(){ // der er kommet nyt fra en anden telefon
   const t=V.p==='live'?T():null,log=t?(t.k==='d'?t.log:t.rounds[V.r]?.m[V.m]?.log)||'':'';
   if(V.p==='live'&&log.length>seen.length)scene3?.hit(log.at(-1)==='a'?'b':'a');seen=log;
-  if(sh||V.p==='setup')return;const y=scrollY;render();scrollTo(0,y)}
+  if(MIG&&!MIG.p){const p=people().find(x=>x.n.toLowerCase()===MIG.n.toLowerCase());if(p){MIG={p:p.id,n:p.n};ls.set(WKEY,MIG)}}
+  const g=had&&byId(had);if(g&&!g.del&&!g.done&&!isCtl(g)){had=null;sh=null;const y=scrollY;render();scrollTo(0,y);toast(holders(g).length?`${hnames(g)} styrer nu point`:'Du følger nu med');return}
+  if(sh||V.p==='setup'||V.p==='who'&&$('#i-me')?.value)return;
+  const c=['play','live'].includes(V.p)?T():null;if(c?.rounds&&!c.del&&RO&&atCur&&V.p==='play'&&V.tab==='kampe')V.r=cur(c);
+  const y=scrollY;render();scrollTo(0,y)}
 async function share(v){const u=location.origin+location.pathname+'#g='+LINK.g;
   try{if(navigator.share)await navigator.share({title:'Padel Battle',url:u});else{await navigator.clipboard.writeText(u);toast('Linket er kopieret')}}catch(e){if(e.name!=='AbortError')toast('Kunne ikke dele linket')}}
 LINK=readLink();
 if(LINK){loadLocal();const k=ls.get(DKEY);if(k&&Array.isArray(k.names))D={...nyKladde(),...k,date:''};
   if(location.hash!==`#g=${LINK.g}`)history.replaceState(null,'',`#g=${LINK.g}`);
+  if(!MIG)V={p:'who'};
   render();pull();goLive()}else welcome();
-const VER='5';
+const VER='6';
 async function fresh_(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
-  if(v&&v!==VER&&!sh&&!['live','setup'].includes(V.p)&&sessionStorage.getItem('pb-ny')!==v){sessionStorage.setItem('pb-ny',v);location.reload()}}catch{}}
+  if(v&&v!==VER&&!sh&&!['live','setup','who'].includes(V.p)&&sessionStorage.getItem('pb-ny')!==v){sessionStorage.setItem('pb-ny',v);location.reload()}}catch{}}
 fresh_();setInterval(()=>document.hidden||fresh_(),60000);document.addEventListener('visibilitychange',()=>document.hidden||fresh_());
 window.pbLive=()=>LINK&&goLive();load3();addEventListener('hashchange',()=>{if(parseLink(location.hash))location.reload()});
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
