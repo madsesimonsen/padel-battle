@@ -66,7 +66,7 @@ async function pull(){
     const first=sync==='start';since=Math.max(since,r.rev);persist();setSync('ok');if(ch||first)changed();flush()
   }catch{setSync('fejl')}finally{pulling=false}}
 function setSync(s){sync=s;const e=$('.sync');if(e)e.textContent=syncTxt()}
-const syncTxt=()=>sync==='link'?'Linket virker ikke længere. Bed om et nyt.':sync==='fejl'?(dirty.size?'Ingen forbindelse. Gemt på telefonen og sendes, når der er net.':'Ingen forbindelse. Viser det seneste, telefonen har hentet.'):'Alt gemmes automatisk og vises live hos de andre.';
+const syncTxt=()=>sync==='link'?'Linket virker ikke længere. Bed om et nyt.':sync==='fejl'?(dirty.size?'Ingen forbindelse. Gemt på telefonen og sendes, når der er net.':'Ingen forbindelse. Viser det seneste, telefonen har hentet.'):'';
 // Live: et lille "der er nyt"-signal får de andre telefoner til at hente ændringerne.
 let chan=null;
 function ping(){try{chan?.send({type:'broadcast',event:'nyt',payload:{}})}catch{}}
@@ -237,7 +237,7 @@ function makeScene(){
   const wire=tex(64,64,(c,w)=>{c.strokeStyle='#fff';c.lineWidth=8;c.strokeRect(0,0,w,w)},{rep:[1,1]});
   const fence=(w,h)=>{const q=wire.clone();q.needsUpdate=true;q.repeat.set(w*5,h*5);return new X.MeshBasicMaterial({map:q,alphaMap:q,color:'#e6e9f0',transparent:true,opacity:.5,side:2,depthWrite:false})};
   const wall=(x,z,w,h,ry,y=0,mesh)=>{const m=add(new X.PlaneGeometry(w-.04,h),mesh?fence(w,h):gm,x,y+h/2,z);m.rotation.y=ry;if(!mesh){const e=add(new X.BoxGeometry(w-.04,.045,.045),edge,x,y+h,z);e.rotation.y=ry;e.userData.side=x}m.userData.side=x;return m};
-  const post=(x,z,h)=>{const m=add(new X.BoxGeometry(.09,h,.09),st,x,h/2,z);m.castShadow=true;m.userData.side=x};
+  const post=(x,z,h)=>{const m=add(new X.BoxGeometry(.09,h,.09),st,x,h/2,z);m.castShadow=true;m.userData.side=x;m.userData.post=true};
   for(const s of[-1,1]){for(let i=0;i<5;i++)wall(-4+i*2,s*10,2,3,0);for(let i=0;i<=5;i++)post(-5+i*2,s*10,4);wall(0,s*10,10,1,0,3,true);
     for(const q of[-1,1]){wall(q*5,s*9,2,3,Math.PI/2);wall(q*5,s*7,2,2,Math.PI/2);wall(q*5,s*9,2,1,Math.PI/2,3,true);wall(q*5,s*7,2,1,Math.PI/2,2,true);wall(q*5,s*3.6,4.8,3,Math.PI/2,0,true);for(const[z,h]of[[8,4],[6,3],[3.6,3],[1.2,3]])post(q*5,s*z,h)}}
   // Net
@@ -252,7 +252,7 @@ function makeScene(){
     const e=Math.acos(Math.min(1,m)),k=Math.max(0,Math.min(1,(.085-e)/.03)),n=.86+Math.random()*.2,i=(y*w+x)*4;d.data[i]=(214*n)*(1-k)+250*k;d.data[i+1]=(238*n)*(1-k)+250*k;d.data[i+2]=(38*n)*(1-k)+240*k;d.data[i+3]=255}c.putImageData(d,0,0)});
   const ball=add(new X.SphereGeometry(1,40,28),std({map:bt,roughness:.85,envMapIntensity:.5}));ball.castShadow=true;
   // Kampkortenes bane fotograferes én gang fra siden
-  const near=S3.children.filter(o=>o.userData.side===5);near.forEach(o=>o.visible=false);ball.visible=false;
+  const near=S3.children.filter(o=>o.userData.side===5||o.userData.post);near.forEach(o=>o.visible=false);ball.visible=false;
   R.setPixelRatio(1);R.setSize(1000,645,false);cam.aspect=1000/645;cam.fov=29;cam.position.set(15.5,25,0);cam.lookAt(.1,0,0);cam.updateProjectionMatrix();S3.fog.far=200;R.render(S3,cam);
   document.documentElement.style.setProperty('--court',`url(${cv.toDataURL('image/jpeg',.88)})`);near.forEach(o=>o.visible=true);ball.visible=true;S3.fog.far=75;
   // Konfetti
@@ -436,7 +436,7 @@ function gameRow(g){
 function welcome(){document.body.classList.remove('soft');$('#app').innerHTML=`<main class="home"><h1 class="logo"><img src="logo.svg" alt="Padel Battle" width="1668" height="472"></h1><div class="gap"></div><div class="card glass"><p class="sub">Åbn linket, du har fået af gruppen, eller sæt det ind her.</p><form id="f-link"><input class="fld" id="i-link" placeholder="Link til gruppen" aria-label="Link til gruppen" autocomplete="off" autocapitalize="off"><p class="err" id="l-err" role="alert"></p><button class="btn go" style="margin-top:10px">Åbn gruppen</button></form></div></main>`}
 function home(){
   const G=games(),run=G.filter(isRun);
-  $('#app').innerHTML=`<main class="home ${run.length?'has':''}"><button class="ic glass corner" data-a="share" aria-label="Del">${I.share}</button><h1 class="logo"><img src="logo.svg" alt="Padel Battle" width="1668" height="472"></h1><div class="gap"></div>${RO&&!run.length?`<div class="card glass"><p class="sub" style="padding-bottom:4px">${G.length?'Der bliver ikke spillet lige nu. Se de gamle kampe i historikken.':'Der er ikke spillet nogen kampe endnu.'}</p></div>`:`<div class="card glass">${run.length?run.slice(0,4).map(gameRow).join(''):`<p class="sub">${G.length?'Klar til næste battle?':'Spil Americano, Mexicano eller almindelig double.'}</p>`}${RO?'':'<button class="btn go" data-a="new">Nyt spil</button>'}</div>`}<p class="sync">${syncTxt()}</p></main>${nav(0)}`}
+  $('#app').innerHTML=`<main class="home ${run.length?'has':''}"><button class="ic glass corner" data-a="share" aria-label="Del">${I.share}</button><h1 class="logo"><img src="logo.svg" alt="Padel Battle" width="1668" height="472"></h1><div class="gap"></div>${run.length?`<div class="runs">${run.slice(0,4).map(g=>`<div class="card glass run">${gameRow(g)}${run.length===1?`<button class="btn go" data-a="open" data-v="${esc(g.id)}">Fortsæt</button>`:''}</div>`).join('')}</div><button class="btn ln glass nyt" data-a="new">${I.plus}Nyt spil</button>`:`<div class="card glass"><p class="sub">${G.length?'Klar til næste battle?':'Spil Americano, Mexicano eller almindelig double.'}</p><button class="btn go" data-a="new">Nyt spil</button></div>`}<p class="sync">${syncTxt()}</p></main>${nav(0)}`}
 const trashed=()=>all.filter(g=>g.del&&g.k!=='p'&&(g.a?.length||g.players?.length)).sort((a,b)=>(b.delAt||0)-(a.delAt||0));
 function hist(){
   if(V.f==='del'){const X=trashed();$('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="hist" aria-label="Tilbage">${I.back}</button><h1>Historik</h1><span class="ic"></span></div><div class="prog big1"><h2>Papirkurv</h2></div><div class="old glass">${X.length?X.map(g=>{const t=g.k==='d'?esc(dteam(g,0,' / '))+' mod '+esc(dteam(g,1,' / ')):MODE[g.mode][0]+' med '+g.players.length;return`<div class="tl"><span><b>${t}</b><small>Spillet ${dag(g.start)}</small></span><button class="chip" data-a="restore" data-v="${esc(g.id)}">Gendan</button></div>`}).join(''):'<p class="tom">Papirkurven er tom.</p>'}</div>${nav(1)}`;return}
@@ -630,6 +630,10 @@ LINK=readLink();
 if(LINK){loadLocal();const k=ls.get(DKEY);if(k&&Array.isArray(k.names))D={...nyKladde(),...k,date:''};
   if(location.hash!==`#g=${LINK.g}`)history.replaceState(null,'',`#g=${LINK.g}`);
   render();pull();goLive()}else welcome();
+const VER='5';
+async function fresh_(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
+  if(v&&v!==VER&&!sh&&!['live','setup'].includes(V.p)&&sessionStorage.getItem('pb-ny')!==v){sessionStorage.setItem('pb-ny',v);location.reload()}}catch{}}
+fresh_();setInterval(()=>document.hidden||fresh_(),60000);document.addEventListener('visibilitychange',()=>document.hidden||fresh_());
 window.pbLive=()=>LINK&&goLive();load3();addEventListener('hashchange',()=>{if(parseLink(location.hash))location.reload()});
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
