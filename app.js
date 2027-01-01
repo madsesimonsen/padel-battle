@@ -227,8 +227,8 @@ function makeScene(){
   // Glas, stål og trådnet
   const sheen=tex(128,192,(c,w,h)=>{c.fillStyle='rgba(215,222,235,.14)';c.fillRect(0,0,w,h);c.fillStyle='rgba(255,255,255,.3)';c.beginPath();c.moveTo(w*.1,h);c.lineTo(w*.62,0);c.lineTo(w*.92,0);c.lineTo(w*.4,h);c.fill();c.fillStyle='rgba(255,255,255,.16)';c.beginPath();c.moveTo(w*.5,h);c.lineTo(w,h*.02);c.lineTo(w,h*.16);c.lineTo(w*.58,h);c.fill();c.strokeStyle='rgba(235,244,255,.95)';c.lineWidth=3;c.strokeRect(0,0,w,h)}),
     gm=new X.MeshPhysicalMaterial({map:sheen,emissive:'#8d939f',emissiveIntensity:.22,transparent:true,opacity:.95,roughness:.04,metalness:.1,clearcoat:1,envMapIntensity:1.9,side:2,depthWrite:false}),st=std({color:'#eceef2',metalness:.55,roughness:.35,envMapIntensity:.8}),edge=new X.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.75});
-  const wire=tex(64,64,(c,w)=>{c.strokeStyle='#fff';c.lineWidth=5;c.strokeRect(0,0,w,w)},{rep:[1,1]});
-  const fence=(w,h)=>{const q=wire.clone();q.needsUpdate=true;q.repeat.set(w*5,h*5);return new X.MeshBasicMaterial({map:q,alphaMap:q,color:'#c9cdd6',transparent:true,opacity:.3,side:2,depthWrite:false})};
+  const wire=tex(64,64,(c,w)=>{c.strokeStyle='#fff';c.lineWidth=8;c.strokeRect(0,0,w,w)},{rep:[1,1]});
+  const fence=(w,h)=>{const q=wire.clone();q.needsUpdate=true;q.repeat.set(w*5,h*5);return new X.MeshBasicMaterial({map:q,alphaMap:q,color:'#e6e9f0',transparent:true,opacity:.5,side:2,depthWrite:false})};
   const wall=(x,z,w,h,ry,y=0,mesh)=>{const m=add(new X.PlaneGeometry(w-.04,h),mesh?fence(w,h):gm,x,y+h/2,z);m.rotation.y=ry;if(!mesh){const e=add(new X.BoxGeometry(w-.04,.045,.045),edge,x,y+h,z);e.rotation.y=ry;e.userData.side=x}m.userData.side=x;return m};
   const post=(x,z,h)=>{const m=add(new X.BoxGeometry(.09,h,.09),st,x,h/2,z);m.castShadow=true;m.userData.side=x};
   for(const s of[-1,1]){for(let i=0;i<5;i++)wall(-4+i*2,s*10,2,3,0);for(let i=0;i<=5;i++)post(-5+i*2,s*10,4);wall(0,s*10,10,1,0,3,true);
@@ -237,10 +237,6 @@ function makeScene(){
   const nt=tex(64,64,(c,w)=>{c.strokeStyle='#fff';c.lineWidth=7;c.strokeRect(0,0,w,w)},{rep:[90,8]});
   const net=add(new X.PlaneGeometry(10,.86),new X.MeshBasicMaterial({map:nt,alphaMap:nt,color:'#15181f',transparent:true,opacity:.85,side:2}),0,.43,0);
   add(new X.BoxGeometry(10,.08,.05),std({color:'#fff',roughness:.5}),0,.88,0).castShadow=true;for(const q of[-1,1]){const m=add(new X.CylinderGeometry(.06,.06,1,16),st,q*5,.5,0);m.castShadow=true}
-  // Projektører
-  const glow=tex(128,128,(c,w)=>{const g=c.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.18,'rgba(255,246,228,.5)');g.addColorStop(1,'rgba(255,240,210,0)');c.fillStyle=g;c.fillRect(0,0,w,w)});
-  const lamps=[];for(const[x,z]of[[-1,-1],[1,-1],[-1,1]]){const n0=S3.children.length;add(new X.CylinderGeometry(.09,.12,7.5,12),st,x*6.4,3.75,z*7);const l=add(new X.BoxGeometry(1.5,.14,.6),new X.MeshBasicMaterial({color:new X.Color(2,2.1,2.3)}),x*6,7.5,z*7);l.lookAt(0,0,z*3);
-    const s=new X.Sprite(new X.SpriteMaterial({map:glow,color:'#fff3dd',transparent:true,opacity:.6,blending:X.AdditiveBlending,depthWrite:false}));s.position.set(x*6,7.400,z*7);s.scale.set(6,6,1);S3.add(s);lamps.push(...S3.children.slice(n0))}
   S3.add(new X.HemisphereLight('#ffffff','#2a2d36',.42));
   const sp=(x,z,i,sh)=>{const l=new X.SpotLight('#fffaf0',i,60,.85,.6,1);l.position.set(x,15,z);l.target.position.set(0,0,z*.2);S3.add(l,l.target);if(sh){l.castShadow=true;l.shadow.mapSize.set(1024,1024);l.shadow.bias=-.0006;l.shadow.radius=5}};sp(-8,-7,.95,true);sp(8,8,.6,false);
   // Bold med rigtig søm
@@ -249,7 +245,7 @@ function makeScene(){
     const e=Math.acos(Math.min(1,m)),k=Math.max(0,Math.min(1,(.085-e)/.03)),n=.86+Math.random()*.2,i=(y*w+x)*4;d.data[i]=(214*n)*(1-k)+250*k;d.data[i+1]=(238*n)*(1-k)+250*k;d.data[i+2]=(38*n)*(1-k)+240*k;d.data[i+3]=255}c.putImageData(d,0,0)});
   const ball=add(new X.SphereGeometry(1,40,28),std({map:bt,roughness:.85,envMapIntensity:.5}));ball.castShadow=true;
   // Kampkortenes bane fotograferes én gang fra siden
-  const near=S3.children.filter(o=>o.userData.side===5);near.push(...lamps);near.forEach(o=>o.visible=false);ball.visible=false;
+  const near=S3.children.filter(o=>o.userData.side===5);near.forEach(o=>o.visible=false);ball.visible=false;
   R.setPixelRatio(1);R.setSize(1000,645,false);cam.aspect=1000/645;cam.fov=29;cam.position.set(15.5,25,0);cam.lookAt(.1,0,0);cam.updateProjectionMatrix();S3.fog.far=200;R.render(S3,cam);
   document.documentElement.style.setProperty('--court',`url(${cv.toDataURL('image/jpeg',.88)})`);near.forEach(o=>o.visible=true);ball.visible=true;S3.fog.far=75;
   // Konfetti
