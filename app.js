@@ -382,7 +382,7 @@ ${known.length&&x.n<(dbl?4:24)?`<p class="hint">Spillere</p><div class="chips" s
   if(!dbl)q('#s-r',x.ok?stepper('rounds',D.R,1,30,'runder')+`<p class="hint">${fairness(x)}</p>${!D.auto&&D.R!==x.h.rec?`<div class="chips"><button class="chip" data-a="auto">Brug ${x.h.rec} runder</button></div>`:''}`:'<p class="hint" style="margin:0">Appen foreslår et antal, når spillerne er på plads.</p>');
   const b=$('#s-bye');b.hidden=dbl||!(x.ok&&x.rest>0);
   b.innerHTML=`<button class="sw" role="switch" aria-checked="${D.bye}" data-a="bye"><span><b>Point for at sidde over</b><small>${D.bye?`${x.hold?'Holdet':'Spilleren'} får ${Math.ceil(D.pts/2)} point for en runde på bænken.`:'En runde på bænken giver 0 point.'}</small></span><i></i></button>`;
-  q('#s-cta',x.ok&&dbl?`<div class="two" style="margin:0"><button class="btn go" data-a="dstart" data-v="live">Tæl live</button><button class="btn ln" data-a="dstart" data-v="tast">Tast sæt</button></div>`:x.ok?`<p>${D.R} ${D.R===1?'runde':'runder'} à ${D.pts} point. Regn med ca. ${dur(D.R*(D.pts*.5+2))}</p><button class="btn go" data-a="start">Start turnering</button>`:`<button class="btn" disabled>${x.why}</button>`);
+  q('#s-cta',x.ok&&dbl?`<div class="two" style="margin:0"><button class="btn go" data-a="dstart" data-v="live">Live Point</button><button class="btn ln" data-a="dstart" data-v="tast">Færdigt Resultat</button></div>`:x.ok?`<p>${D.R} ${D.R===1?'runde':'runder'} à ${D.pts} point. Regn med ca. ${dur(D.R*(D.pts*.5+2))}</p><button class="btn go" data-a="start">Start turnering</button>`:`<button class="btn" disabled>${x.why}</button>`);
 }
 function addNames(s){
   const e=$('#s-err');let er='';
@@ -470,9 +470,9 @@ function dbl(){
   const d=T(),r=dview(d),c=r.c,play=r.live&&d.log;
   const half=(k,i)=>`<span class="half ${k} ${r.win===i?'win':''}"><span class="pill">${esc(pn_(d[k][0]))}</span><strong class="${r.sets.length||play?'':'no'}">${r.won[i]}</strong><span class="pill">${esc(pn_(d[k][1]))}</span></span>`;
   $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="back" aria-label="Tilbage">${I.back}</button><h1>${dato(d.start)}</h1>${RO?'<span class="ic"></span>':`<button class="ic glass" data-a="dmenu" aria-label="Flere valg">${I.more}</button>`}</div>
-<div class="prog big1"><div class="big"><h2>Double</h2><p>${who_(d)}</p></div></div><article class="crt glass"><header><b>${r.win!=null?'Færdig':d.done?'Ufærdig':play?'I gang':'Klar til start'}</b><span>${d.best===1?'Ét sæt':'Bedst af tre sæt'}${d.gp?', golden point':''}</span></header><div class="court">${topCourt}${half('a',0)}${half('b',1)}</div>
+<div class="prog big1"><div class="big"><h2>Double</h2><p>${who_(d)}</p></div></div><article class="crt glass"><header><b>${r.win!=null?'Færdig':d.done?'Ufærdig':play?'I gang':'Klar til start'}</b><span>${d.best===1?'Ét sæt':'Bedst af tre sæt'}${d.gp?', golden point':''}</span></header><div class="court">${topCourt}${r.sets.length||play?half('a',0)+half('b',1):['a','b'].map(k=>`<span class="half duo ${k}">${d[k].map(i=>`<b>${esc(pn_(i))}</b>`).join('')}</span>`).join('')}</div>
 ${r.sets.length||play?`<table class="brd"><tbody>${[0,1].map(i=>`<tr class="${r.win===i?'w':''}"><th>${esc(dteam(d,i,' / '))}</th>${r.sets.map(s=>`<td class="${s[i]>s[1-i]?'hi':''}">${s[i]}</td>`).join('')}${play&&c.win==null?`<td class="pt">${c.lab(i)}</td>`:''}</tr>`).join('')}</tbody></table>`:''}
-${d.done?(RO?'':`<button class="btn ln" style="margin-top:8px" data-a="sets">Ret sæt</button>`):RO?(play?'<button class="btn go" style="margin-top:8px" data-a="live">Se live</button>':''):`<div class="two"><button class="btn go" data-a="live">${play?(other(d)?'Se live':'Fortsæt live'):'Tæl live'}</button><button class="btn ln" data-a="sets">Tast sæt</button></div>`}</article>${RO?styr(d):''}${d.done?'<div class="next"><button class="btn wht" data-a="new">Nyt spil</button></div>':''}${nav(V.from==='home'||!V.from?0:V.from==='hist'?1:2)}`}
+${d.done?(RO?'':`<button class="btn ln" style="margin-top:8px" data-a="sets">Ret sæt</button>`):RO?(play?'<button class="btn go" style="margin-top:8px" data-a="live">Se live</button>':''):`<div class="two"><button class="btn go" data-a="live">${play?(other(d)?'Se live':'Fortsæt live'):'Live Point'}</button><button class="btn ln" data-a="sets">Færdigt Resultat</button></div>`}</article>${RO?styr(d):''}${d.done?'<div class="next"><button class="btn wht" data-a="new">Nyt spil</button></div>':''}${nav(V.from==='home'||!V.from?0:V.from==='hist'?1:2)}`}
 const FOLG=g=>`<p class="oth">${holders(g).length?esc(hnames(g))+' styrer point':'Ingen styrer point'}</p><button class="btn ln" data-a="ctl">Styr point</button>`;
 const TAKE='<p class="oth">En anden telefon tæller</p><button class="btn go" data-a="take">Overtag tælling</button>';
 function dlive(d){
@@ -498,7 +498,7 @@ function courtCard(t,r,ri,m,mi){
   const own=t.c>1||cname(t,mi)!=='Bane 1',pre=!s&&!lv,duo=(c,p)=>`<span class="half duo ${c}">${p.map(i=>`<b>${esc(nm(t,i))}</b>`).join('')}</span>`;
   return`<article class="crt glass">${own||!pre?`<header><b>${own?esc(cname(t,mi)):s?'Færdig':'I gang'}</b><span>${s?(RO?(own?'Færdig':''):'Tryk for at rette'):lv?`Bold ${a+b} af ${t.pts}`:''}</span></header>`:''}
 <button class="court" data-a="${RO?(lv?'live':'nop'):'score'}" data-r="${ri}" data-m="${mi}" aria-label="${esc(side(t,m.a).join(' og ')+(s||lv?` ${a}, `:' mod ')+side(t,m.b).join(' og ')+(s||lv?` ${b}`:''))}">${topCourt}${pre?duo('a',m.a)+duo('b',m.b):half('a',m.a,a,s&&a>b)+half('b',m.b,b,s&&b>a)}</button>
-${s?'':RO?(lv?`<button class="btn ln" style="margin-top:8px" data-a="live" data-r="${ri}" data-m="${mi}">Se live</button>`:''):`<div class="two"><button class="btn go" data-a="live" data-r="${ri}" data-m="${mi}">${lv?(other(m)?'Se live':'Fortsæt live'):'Tæl live'}</button><button class="btn ln" data-a="score" data-r="${ri}" data-m="${mi}">Tast resultat</button></div>`}</article>`;
+${s?'':RO?(lv?`<button class="btn ln" style="margin-top:8px" data-a="live" data-r="${ri}" data-m="${mi}">Se live</button>`:''):`<div class="two"><button class="btn go" data-a="live" data-r="${ri}" data-m="${mi}">${lv?(other(m)?'Se live':'Fortsæt live'):'Live Point'}</button><button class="btn ln" data-a="score" data-r="${ri}" data-m="${mi}">Færdigt Resultat</button></div>`}</article>`;
 }
 function play(){
   const t=T();if(!t||t.del)return go({p:'home'});
@@ -537,7 +537,7 @@ function live(){
 <div class="trk" role="progressbar" aria-valuemin="0" aria-valuemax="${t.pts}" aria-valuenow="${n}"><u style="width:${n/t.pts*100}%"></u></div>
 <div class="lc"><button class="up" data-a="pt" data-v="a" aria-label="Point til ${esc(side(t,m.a).join(' og '))}, har ${a}">${pn(m.a)}<strong class="n3">${a}</strong></button><button class="dn" data-a="pt" data-v="b" aria-label="Point til ${esc(side(t,m.b).join(' og '))}, har ${b}"><strong class="n3">${b}</strong>${pn(m.b)}</button></div>
 <div class="lp glass"><div class="sv">${full?`<b>Kampen er slut</b><small>${a===b?'Uafgjort':esc(side(t,a>b?m.a:m.b).join(' og '))+' vandt'}</small>`:n?`<b>${esc(nm(t,sv))} server fra ${n%k%2?'venstre':'højre'}</b><small>Serv ${n%k+1} af ${k}</small>`:`<b>${esc(nm(t,sv))} server først</b><small>${RO?'Kampen er ikke i gang endnu':'Tryk på den halvdel, der vinder bolden'}</small>`}</div>
-${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled style="box-shadow:none"'}>Fortryd</button>${full?'<button class="btn go" data-a="savelive">Gem resultat</button>':n?`<button class="btn ln" data-a="score" data-r="${V.r}" data-m="${V.m}">Tast resultat</button>`:'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`;
+${RO?FOLG(T()):ps&&!full?TAKE:`<div class="lb"><button class="btn ln" data-a="undo" ${n?'':'disabled style="box-shadow:none"'}>Fortryd</button>${full?'<button class="btn go" data-a="savelive">Gem resultat</button>':n?`<button class="btn ln" data-a="score" data-r="${V.r}" data-m="${V.m}">Færdigt Resultat</button>`:'<button class="btn ln" data-a="server">Skift server</button>'}</div>`}</div></div>`;
 }
 
 // ---------- Ark ----------
@@ -657,7 +657,7 @@ if(LINK){loadLocal();const k=ls.get(DKEY);if(k&&Array.isArray(k.names))D={...nyK
   if(location.hash!==`#g=${LINK.g}`)history.replaceState(null,'',`#g=${LINK.g}`);
   if(!MIG)V={p:'who'};
   render();pull();goLive()}else welcome();
-const VER='11';
+const VER='12';
 async function fresh_(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==VER&&!sh&&!['live','setup','who'].includes(V.p)&&sessionStorage.getItem('pb-ny')!==v){sessionStorage.setItem('pb-ny',v);location.reload()}}catch{}}
 fresh_();setInterval(()=>document.hidden||fresh_(),60000);document.addEventListener('visibilitychange',()=>document.hidden||fresh_());
