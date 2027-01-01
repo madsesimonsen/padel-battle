@@ -209,3 +209,4 @@ input[type=date]{-webkit-appearance:none;appearance:none;color-scheme:dark;displ
 .next .btn svg{width:21px}
 .corner{z-index:3}
 .corner.me{left:14px;right:auto;font:800 25px/1 var(--num)}
+.nums small{line-height:1.2;display:block;padding:3px 2px 0}.nums strong{white-space:nowrap}

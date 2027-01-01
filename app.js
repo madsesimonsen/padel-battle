@@ -209,13 +209,13 @@ function dview(d){ // det, der vises: sæt, vundne sæt og vinder
   const c=dcalc(d),open=c.win==null&&(c.g[0]||c.g[1]);return{sets:open?[...c.sets,c.g]:c.sets,won:c.won,win:c.win,live:!d.done,c}}
 // ---------- Statistik ----------
 function stats(){
-  const S={},P=id=>S[id]??={d:0,w:0,l:0,un:0,form:[],mate:{},vs:{},t:0,tw:0,bw:0,bt:0,tm:{},last:0},bump=(o,k,w,n=1)=>{const x=o[k]??={w:0,n:0};x.w+=w;x.n+=n};
+  const S={},P=id=>S[id]??={d:0,w:0,l:0,un:0,form:[],mate:{},vs:{},t:0,tw:0,bw:0,bt:0,mw:0,mu:0,mn:0,tm:{},last:0},bump=(o,k,w,n=1)=>{const x=o[k]??={w:0,n:0};x.w+=w;x.n+=n};
   for(const d of games()){const at=d.start;
     if(d.k==='d'){if(!d.done)continue;[[d.a,d.b,0],[d.b,d.a,1]].forEach(([me,ot,i])=>me.forEach(id=>{const s=P(id);s.last=Math.max(s.last,at);if(d.win==null){s.un++;return}
       const w=d.win===i?1:0;s.d++;w?s.w++:s.l++;s.form.push([at,w]);bump(s.mate,me.find(x=>x!==id),w);ot.forEach(o=>bump(s.vs,o,w))}))}
     else{const id=i=>d.players[i].pid;
       if(d.done){const R=table(d);R.forEach(q=>(d.teams?d.teams[q.i]:[q.i]).forEach(i=>{if(!q.k)return;const s=P(id(i));s.t++;s.last=Math.max(s.last,at);if(q.pos===1)s.tw++}))}
-      d.rounds.forEach(r=>r.m.forEach(m=>{if(!m.s)return;[[m.a,0],[m.b,1]].forEach(([x,i])=>x.forEach(y=>{const s=P(id(y));s.bw+=m.s[i];s.bt+=d.pts;bump(s.tm,id(x.find(z=>z!==y)),m.s[i],d.pts)}))}))}}
+      d.rounds.forEach(r=>r.m.forEach(m=>{if(!m.s)return;[[m.a,0],[m.b,1]].forEach(([x,i])=>x.forEach(y=>{const s=P(id(y));s.bw+=m.s[i];s.bt+=d.pts;s.mn++;if(m.s[i]>m.s[1-i])s.mw++;else if(m.s[i]===m.s[1-i])s.mu++;const k=id(x.find(z=>z!==y));bump(s.tm,k,m.s[i],d.pts);s.tm[k].g=(s.tm[k].g||0)+1}))}))}}
   Object.values(S).forEach(s=>s.form=s.form.sort((a,b)=>b[0]-a[0]).slice(0,5).map(x=>x[1]).reverse());return S}
 // ---------- 3D-arena ----------
 // Banen er bygget i meter: 10 x 20, net i z=0, servelinjer 6,95 m fra nettet.
@@ -461,12 +461,12 @@ function ppl(){
   $('#app').innerHTML=`<div class="prog big1"><h2>Spillere</h2></div><section class="sec"><form class="add" id="f-pl"><input id="i-pl" placeholder="Tilføj spiller, flere med komma" aria-label="Tilføj spillere" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="400"><button class="go" aria-label="Tilføj">${I.plus}</button></form><p class="err" id="pl-err" role="alert"></p></section><div class="old glass">${P.length?P.map(p=>`<button class="tl" data-a="person" data-v="${esc(p.id)}"><span><b>${esc(p.n)}</b><small>${p.s?.t?`${p.s.tw} af ${p.s.t} turneringer vundet`:p.s?.bt?'Har spillet Americano':'Ingen færdige turneringer'}</small></span><span class="rec"><b>${p.s?.d?`${p.s.w}-${p.s.l}`:'–'}</b><small>double</small></span></button>`).join(''):'<p class="tom">Tilføj dem, der plejer at spille med.</p>'}</div>${P.length?'<p class="note">Double vises som vundne og tabte kampe. Ufærdige kampe tæller ikke med.</p>':''}${nav(2)}`}
 function personView(){
   const id=V.id,s=stats()[id],any=games().some(g=>g.k==='d'?[...g.a,...g.b].includes(id):g.players.some(p=>p.pid===id));
-  const rows=(o,min=1)=>Object.entries(o).filter(([,x])=>x.n>=min),best=s&&rows(s.mate).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n||b[1].n-a[1].n)[0],am=s&&rows(s.tm).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n)[0];
+  const rows=(o,min=1)=>Object.entries(o).filter(([,x])=>x.n>=min),best=s&&rows(s.mate,2).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n||b[1].n-a[1].n)[0],am=s&&Object.entries(s.tm).filter(([,x])=>x.g>=2).sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n||b[1].g-a[1].g)[0],vent='<p class="lbl">Bedste makker</p><p class="hint" style="margin-top:0">Vises efter to kampe med den samme makker.</p>';
   const num=(n,l)=>`<div><strong>${n}</strong><small>${l}</small></div>`;
   const G=games().filter(g=>g.done&&(g.k==='d'?[...g.a,...g.b].includes(id):g.players.some(p=>p.pid===id))).slice(0,5);
   $('#app').innerHTML=`<div class="top"><button class="ic glass" data-a="ppl" aria-label="Tilbage">${I.back}</button><h1>Spiller</h1><button class="ic glass" data-a="ren" aria-label="Ret navn">${I.pen}</button></div><div class="prog big1"><h2>${esc(pn_(id))}</h2></div>
-${s?.d||s?.un?`<section class="sec"><h2>Double</h2><div class="nums">${num(s.w,'vundet')}${num(s.l,'tabt')}${num(pct(s.w,s.d),'sejre')}</div>${s.form.length?`<p class="lbl">Seneste ${s.form.length===1?'kamp':s.form.length+' kampe'}, nyeste til højre</p><div class="form">${s.form.map(w=>`<i class="${w?'w':''}">${w?'V':'T'}</i>`).join('')}</div>`:''}${best?`<p class="lbl">Bedste makker</p><p class="val">${esc(pn_(best[0]))}<span>${best[1].w} af ${best[1].n} vundet</span></p>`:''}${rows(s.vs).length?`<p class="lbl">Mod de andre</p>${rows(s.vs).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<div class="vs"><span>${esc(pn_(k))}</span><div class="bar"><u style="width:${x.w/x.n*100}%"></u></div><b>${x.w}-${x.n-x.w}</b></div>`).join('')}`:''}${s.un?`<p class="hint">${s.un} ${s.un===1?'ufærdig kamp':'ufærdige kampe'} tæller ikke med.</p>`:''}</section>`:''}
-${s?.bt?`<section class="sec"><h2>Americano og Mexicano</h2><div class="nums">${num(s.t,s.t===1?'turnering':'turneringer')}${num(s.tw,'vundet')}${num(pct(s.bw,s.bt),'af boldene')}</div>${am?`<p class="lbl">Bedste makker</p><p class="val">${esc(pn_(am[0]))}<span>${pct(am[1].w,am[1].n)} af boldene</span></p>`:''}</section>`:''}
+${s?.d||s?.un?`<section class="sec"><h2>Double</h2><div class="nums">${num(s.w,'vundet')}${num(s.l,'tabt')}${num(pct(s.w,s.d),'sejre')}</div>${s.form.length?`<p class="lbl">Seneste ${s.form.length===1?'kamp':s.form.length+' kampe'}, nyeste til højre</p><div class="form">${s.form.map(w=>`<i class="${w?'w':''}">${w?'V':'T'}</i>`).join('')}</div>`:''}${best?`<p class="lbl">Bedste makker</p><p class="val">${esc(pn_(best[0]))}<span>${best[1].w} af ${best[1].n} vundet</span></p>`:s.d?vent:''}${rows(s.vs).length?`<p class="lbl">Mod de andre</p>${rows(s.vs).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<div class="vs"><span>${esc(pn_(k))}</span><div class="bar"><u style="width:${x.w/x.n*100}%"></u></div><b>${x.w}-${x.n-x.w}</b></div>`).join('')}`:''}${s.un?`<p class="hint">${s.un} ${s.un===1?'ufærdig kamp':'ufærdige kampe'} tæller ikke med.</p>`:''}</section>`:''}
+${s?.bt?`<section class="sec"><h2>Americano og Mexicano</h2><div class="nums">${num(s.mw+' af '+s.mn,s.mn===1?'kamp vundet':'kampe vundet')}${num(s.t,s.t===1?'færdig turnering':'færdige turneringer')}${num(s.tw,s.tw===1?'turnering vundet':'turneringer vundet')}</div><p class="lbl">Vundne bolde</p><p class="val">${s.bw} af ${s.bt}<span>${pct(s.bw,s.bt)}</span></p>${am?`<p class="lbl">Bedste makker</p><p class="val">${esc(pn_(am[0]))}<span>${am[1].w} af ${am[1].n} bolde på ${am[1].g} kampe</span></p>`:vent}${s.mu?`<p class="hint">${s.mu} ${s.mu===1?'kamp endte':'kampe endte'} uafgjort.</p>`:''}</section>`:''}
 ${!s?'<div class="old glass"><p class="tom">Ingen resultater endnu.</p></div>':''}${G.length?`<h3 class="mon">Seneste</h3><div class="old glass">${G.map(gameRow).join('')}</div>`:''}${!any?'<div class="next"><button class="btn ln" data-a="askpdel">Slet spiller</button></div>':''}${nav(2)}`}
 function dbl(){
   const d=T(),r=dview(d),c=r.c,play=r.live&&d.log;
@@ -658,7 +658,7 @@ if(LINK){loadLocal();const k=ls.get(DKEY);if(k&&Array.isArray(k.names))D={...nyK
   if(location.hash!==`#g=${LINK.g}`)history.replaceState(null,'',`#g=${LINK.g}`);
   if(!MIG)V={p:'who'};
   render();pull();goLive()}else welcome();
-const VER='8';
+const VER='9';
 async function fresh_(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==VER&&!sh&&!['live','setup','who'].includes(V.p)&&sessionStorage.getItem('pb-ny')!==v){sessionStorage.setItem('pb-ny',v);location.reload()}}catch{}}
 fresh_();setInterval(()=>document.hidden||fresh_(),60000);document.addEventListener('visibilitychange',()=>document.hidden||fresh_());
