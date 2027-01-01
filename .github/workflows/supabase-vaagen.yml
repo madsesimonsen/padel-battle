@@ -1,0 +1,36 @@
+# Holder den gratis Supabase-database vågen med et par opslag tre gange om dagen.
+# Gruppens kode bruges ikke her: opslaget spørger efter en gruppe, der ikke findes.
+name: Hold databasen vågen
+on:
+  schedule:
+    - cron: '17 5,12,19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  vaagen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Slå op i databasen
+        run: |
+          gh api "repos/$REPO/contents/config.js" -H 'Accept: application/vnd.github.raw' > config.js
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" config.js | head -1)
+          KEY=$(grep -oE "sb_publishable_[A-Za-z0-9_-]+" config.js | head -1)
+          for i in 1 2 3; do
+            SVAR=$(curl -sS --fail-with-body --retry 4 --retry-all-errors --retry-delay 20 -m 30 "$URL/rest/v1/rpc/pb_read" -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{"p_view":"vaagen-tjek","p_since":0}')
+            echo "Opslag $i: $SVAR"
+            echo "$SVAR" | grep -q '"ok"'
+            sleep 5
+          done
+      - name: Gem en dato en gang om måneden, så GitHub ikke slukker scriptet
+        run: |
+          FIL=.github/sidst-vaagen.txt
+          GAMMEL=$(gh api "repos/$REPO/contents/$FIL" -H 'Accept: application/vnd.github.raw' 2>/dev/null) || GAMMEL=1970-01-01
+          DAGE=$(( ($(date +%s) - $(date -d "$GAMMEL" +%s)) / 86400 ))
+          if [ "$DAGE" -lt 25 ]; then echo "Datoen er $DAGE dage gammel. Intet at gemme."; exit 0; fi
+          SHA=$(gh api "repos/$REPO/contents/$FIL" --jq .sha 2>/dev/null) || SHA=
+          gh api -X PUT "repos/$REPO/contents/$FIL" -f message='Databasen er holdt vågen' -f content="$(date +%F | base64)" ${SHA:+-f sha="$SHA"} --jq .commit.sha
